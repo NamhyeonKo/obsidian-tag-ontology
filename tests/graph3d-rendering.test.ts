@@ -33,7 +33,7 @@ async function setup(owner: object = {}) {
       : specifier === './graph-modes.ts' ? { graphModeBar() {} }
       : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
       : specifier === './filter3d.ts' ? { ...filter3d }
-      : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200, coveredEdges: () => ({ left: 0, right: 0, top: 0, bottom: 0 }) }
+      : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings } : specifier === './geometry3d.ts' ? { ...geometry } : specifier === './i18n/index.ts' ? { ...i18n } : { ...layer };
     return new SyntheticModule(Object.keys(exports), function () { for (const [name, value] of Object.entries(exports)) this.setExport(name, value); }, { context });
   });
@@ -154,7 +154,7 @@ async function openCanvas(opts: {
       await m.link(() => { throw new Error('unexpected'); }); await m.evaluate(); return m;
     },
   });
-  const toggles = new Map<string, (value: unknown) => void>(), toggleValues = new Map<string, unknown>(), buttons = new Map<string, () => void>();
+  const toggles = new Map<string, (value: unknown) => void>(), toggleValues = new Map<string, unknown>(), buttons = new Map<string, () => void>(), resetButtons: (() => void)[] = [];
   const control = (name: string) => {
     const api = {
       setPlaceholder() { return api; },
@@ -162,7 +162,7 @@ async function openCanvas(opts: {
       setLimits() { return api; }, setInstant() { return api; },
       onChange(fn: (value: unknown) => void) { toggles.set(name, fn); return api; },
       setButtonText(label: string) { name = label; return api; },
-      onClick(fn: () => void) { buttons.set(name, fn); return api; },
+      onClick(fn: () => void) { buttons.set(name, fn); if (name === 'Restore defaults') resetButtons.push(fn); return api; },
     };
     return api;
   };
@@ -199,7 +199,7 @@ async function openCanvas(opts: {
       : specifier === './graph-modes.ts' ? { graphModeBar() { return () => {}; } }
       : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
       : specifier === './filter3d.ts' ? { ...filter3d }
-      : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200, coveredEdges: () => ({ left: 0, right: 0, top: 0, bottom: 0 }) }
+      : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings } : specifier === './geometry3d.ts' ? { ...geometry } : specifier === './i18n/index.ts' ? { ...i18n } : { ...layer };
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
   });
@@ -210,7 +210,7 @@ async function openCanvas(opts: {
   const canvas = new Canvas(root, opts.owner, {});
   canvas.setVisible(opts.visible ?? true);
   await canvas.open();
-  return { canvas, root, toggles, toggleValues, buttons, TFile };
+  return { canvas, root, toggles, toggleValues, buttons, resetButtons, TFile };
 }
 
 test('recenter button tracks 3D focus, tween arrival, user camera change, wheel interrupt, fit, and expand', async () => {
@@ -607,8 +607,9 @@ test('3D uses lightweight sphere geometry, defers hidden recolors, skips redunda
   assert.equal(unloadPrevented, false, 'intentional forceContextLoss during onunload does not preventDefault');
 });
 
-test('3D fit frames all visible nodes even when only a few roots share a link', async () => {
+test('3D fit frames all visible nodes at viewport center even when only a few roots share a link', async () => {
   let fittedPos: { x: number; y: number; z: number } | undefined;
+  let fittedLookAt: { x: number; y: number; z: number } | undefined;
   const fakeGraph = {
     backgroundColor() { return this; }, showNavInfo() { return this; }, nodeLabel() { return this; }, nodeRelSize() { return this; },
     nodeVal() { return this; }, nodeThreeObject() { return this; }, linkVisibility() { return this; }, onNodeHover() { return this; },
@@ -620,7 +621,11 @@ test('3D fit frames all visible nodes even when only a few roots share a link', 
     scene: () => Object.assign(new THREE.Scene(), { fog: undefined, onBeforeRender: undefined }),
     camera: () => ({ position: { x: 0, y: 0, z: 200 }, fov: 90, aspect: 1, matrixWorld: { elements: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] } }),
     controls: () => ({ target: { x: 0, y: 0, z: 0 }, addEventListener() {}, removeEventListener() {} }),
-    cameraPosition(pos?: { x: number; y: number; z: number }) { if (pos) fittedPos = pos; return { x: 0, y: 0, z: 200 }; },
+    cameraPosition(pos?: { x: number; y: number; z: number }, lookAt?: { x: number; y: number; z: number }) {
+      if (pos) fittedPos = pos;
+      if (lookAt) fittedLookAt = lookAt;
+      return { x: 0, y: 0, z: 200 };
+    },
     graphData() { return this; },
     renderer: () => ({ forceContextLoss() {}, dispose() {} }),
     _destructor() {},
@@ -644,6 +649,7 @@ test('3D fit frames all visible nodes even when only a few roots share a link', 
   }
   c.fit();
   assert.ok(fittedPos && fittedPos.z > 100, `expected camera distance to frame all 18 roots, got z=${fittedPos?.z}`);
+  assert.ok(fittedLookAt && Math.abs(fittedLookAt.x) < 1e-12 && Math.abs(fittedLookAt.y) < 1e-12 && fittedLookAt.z === 0, '3D fit looks directly at the graph center');
   c.onunload();
 });
 
@@ -1031,5 +1037,65 @@ test('background sync3d flushes dragTension, forces, and nodeSize without rebuil
   canvas.sync3d('filters');
   canvas.setVisible(true);
   assert.equal(canvas.nodes.has('orphan.md'), false, 'flushing queued filter change updates visible nodes');
+  canvas.onunload();
+});
+
+test('Display section reset avoids reheating simulation, background arrows+nodeSize flush applies both, and idle frame() skips label work', async () => {
+  const model = new Ontology({ root: { description: '', broader: [] } }, []);
+  const { graph } = stubGraph();
+  let reheatCalls = 0, graphDataCalls = 0, labelScaleChecks = 0;
+  graph.d3ReheatSimulation = () => { reheatCalls++; };
+  class SpriteTextStub extends THREE.Sprite {
+    text: string; fontSize = 48; fontFace = 'sans-serif'; color = '#fff';
+    center = new THREE.Vector2();
+    constructor(text: string) { super(new THREE.SpriteMaterial()); this.text = text; }
+  }
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, sync3d() {} },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => { graphDataCalls++; return { nodes: { '#root': { type: 'tag', links: {} } }, numLinks: 0 }; },
+  };
+  const { canvas, toggles, resetButtons } = await openCanvas({ owner, fakeGraph: graph, SpriteText: SpriteTextStub });
+  const node = canvas.nodes.get('#root')!;
+  (canvas as unknown as { nodeObject(item: Node): unknown }).nodeObject(node);
+  node.x = 0; node.y = 0; node.z = 0;
+
+  // Mutate Display settings and reset Display section only (index 1).
+  toggles.get('Node size')!(2.4);
+  toggles.get('Arrows')!(true);
+  const callsBeforeReset = graphDataCalls;
+  reheatCalls = 0;
+  resetButtons[1]!();
+  assert.equal(reheatCalls, 0, 'Display reset must not reheat physics simulation');
+  assert.equal(graphDataCalls, callsBeforeReset, 'Display reset must not rebuild base graphData');
+  assert.ok(Math.abs(node.radius - 1.4 * settings.DEFAULT_SETTINGS.display3d.nodeSize) < 1e-6);
+
+  // Idle frame() skip: first frame populates label, second identical frame skips label updates.
+  canvas.frame();
+  const label = (node as Node & { label?: SpriteTextStub }).label!;
+  assert.ok(label, 'first frame builds label');
+  const origSet = label.scale.set.bind(label.scale);
+  label.scale.set = (x: number, y: number, z: number) => { labelScaleChecks++; return origSet(x, y, z); };
+  canvas.frame();
+  assert.equal(labelScaleChecks, 0, 'idle frame() skips redundant label work when camera and state are unchanged');
+  toggles.get('Label size')!(1.2);
+  canvas.frame();
+  assert.equal(labelScaleChecks, 1, 'labelSize change invalidates idle frame cache');
+
+  // Background arrows + nodeSize queued together both apply when tab becomes visible.
+  canvas.links = [{ source: '#root', target: '#root', kind: 'note' }];
+  canvas.buildLinks();
+  assert.equal(canvas.arrows.count, 0);
+  canvas.setVisible(false);
+  owner.settings.display3d = { ...owner.settings.display3d, arrows: true, nodeSize: 2.0 };
+  canvas.sync3d('arrows');
+  canvas.sync3d('nodeSize');
+  canvas.setVisible(true);
+  assert.equal(canvas.arrows.count, 1, 'queued arrows applies on show');
+  assert.ok(Math.abs(node.radius - 1.4 * 2.0) < 1e-6, 'queued nodeSize is not skipped by arrows');
   canvas.onunload();
 });

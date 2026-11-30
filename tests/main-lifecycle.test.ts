@@ -174,8 +174,8 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
     on(name: string, callback: (file: { path: string }) => void) { events.set(name, callback); },
   };
   // Like Obsidian's, on() hands back a ref that offref() takes to stop listening.
-  const metaEvents = new Map<string, () => void>();
-  const metadataCache = { on(name: string, callback: () => void) { metaEvents.set(name, callback); return { name }; }, offref(ref: { name: string }) { metaEvents.delete(ref.name); },
+  const metaEvents = new Map<string, (file?: { path: string }) => void>();
+  const metadataCache = { on(name: string, callback: (file?: { path: string }) => void) { metaEvents.set(name, callback); return { name }; }, offref(ref: { name: string }) { metaEvents.delete(ref.name); },
     getFileCache: () => ({}), resolvedLinks: {} as Record<string, Record<string, number>> };
   const workspaceEvents = new Map<string, () => void>();
   const workspace = {
@@ -509,11 +509,14 @@ test('note edits still skip graph redraws and dictionary reads, while a coalesce
   (t.vault as { getMarkdownFiles: () => unknown[] }).getMarkdownFiles = () => [{ path: 'Notes/A.md' }];
   (t.metadataCache as { getFileCache: () => { tags?: string[] } }).getFileCache = () => ({ tags });
   tags = ['#root'];
+  // vault.on('modify') skips markdown notes so typing doesn't duplicate metadataCache.on('changed').
   t.events.get('modify')!({ path: 'Notes/A.md' }); t.runTimers(); await settle();
+  assert.deepEqual(t.plugin.model!.notesFor('root', false), []);
+  t.metaEvents.get('changed')!({ path: 'Notes/A.md' }); t.runTimers(); await settle();
   assert.deepEqual(t.plugin.model!.notesFor('root', false), ['Notes/A.md']);
   assert.equal(t.reads(), 1);
   t.events.get('modify')!({ path: 'Tag-Dictionary.json' });
-  t.events.get('modify')!({ path: 'Notes/A.md' }); t.runTimers(); await settle();
+  t.metaEvents.get('changed')!({ path: 'Notes/A.md' }); t.runTimers(); await settle();
   assert.deepEqual(t.plugin.native.calls, ['refresh:true', 'refresh:false', 'refresh:true']);
   assert.equal(t.reads(), 2);
 });
@@ -529,7 +532,7 @@ test('each metadata resolution refreshes the views', async () => {
 
 test('unload cancels a scheduled refresh', async () => {
   const t = await setup();
-  t.events.get('modify')!({ path: 'Notes/A.md' });
+  t.metaEvents.get('changed')!({ path: 'Notes/A.md' });
   t.plugin.onunload(); t.runTimers(); await settle();
   assert.equal(t.reads(), 0);
   assert.deepEqual(t.plugin.native.calls, ['destroy']);

@@ -20,6 +20,7 @@ class Element {
   tag = ''; children: Element[] = []; text = ''; hidden = false; open = false; value = ''; removed = false; attrs: Record<string, string> = {}; classes = new Set<string>();
   events = new Map<string, (event?: unknown) => void>();
   css: Record<string, string> = {}; disabled = false; checked = false; shown = true; isShown() { return this.shown; }
+  scrollTop = 0; isConnected?: boolean; devicePixelRatio?: number;
   // The window the element is in, like Obsidian's Node.win.
   win?: Element;
   setText(text: string) { this.text = text; } focused = false; focus() { this.focused = true; }
@@ -45,7 +46,7 @@ class Element {
   all(): Element[] { return [this, ...this.children.flatMap(c => c.all())]; }
 }
 class File {}
-type Controller = { readonly savedExpanded: string[]; attach(): void; refresh(redraw?: boolean): void; refreshLocale(): void; recolor(): void; renderPanel(): void; destroy(): void; mount(el: Element): void;
+type Controller = { readonly savedExpanded: string[]; attach(): void; refresh(redraw?: boolean): void; refreshLocale(): void; recolor(): void; renderPanel(): void; destroy(): void; mount(el: Element): void; unmount(el?: Element): void;
   graphMode(leaf: object): string; switchMode(leaf: object, mode: string): Promise<void>; activate(leaf: object | null): void;
   link(view: LinkedGraph): void; unlink(view: LinkedGraph): void; clickTag(tag: string, double: boolean, leaf?: object): void; expandAll(): void; collapseAll(): void;
   showNote(path: string): void; showGroup(tag: string, source?: ExplorerPanel): void; noteRenamed(from: string, to: string): void; explorer?: ExplorerPanel };
@@ -2652,4 +2653,68 @@ test('refreshLocale updates 2D graph overlay toolbar, legend, mode bar, context 
   } finally {
     i18n.setLocale('en');
   }
+});
+
+test('2D fit and centerOn ignore overlay controls, center in full viewport, and respect popout win.devicePixelRatio', async () => {
+  const t = await setup();
+  // Add a fake open .graph-controls panel that would previously shrink the available width.
+  const controls = t.contentEl.createDiv('graph-controls');
+  controls.getBoundingClientRect = () => ({ left: 200, bottom: 500, width: 280 }) as ReturnType<Element['getBoundingClientRect']>;
+  t.controller.attach();
+  t.renderer.width = 800; t.renderer.height = 600;
+  for (const node of t.renderer.nodes) { node.x = 100; node.y = -50; }
+  t.win.devicePixelRatio = 2;
+
+  t.click('Fit');
+  // Full viewport center is (800 * 2 / 2, 600 * 2 / 2) = (800, 600); node bounds are (100, -50).
+  const expectedScale = Math.min(1.4, 800 * 2 / 220, 600 * 2 / 220);
+  assert.equal(t.renderer.scale, expectedScale);
+  assert.deepEqual(t.renderer.pans.at(-1), [800 - 100 * expectedScale, 600 - -50 * expectedScale]);
+
+  // centerOn uses popout window's devicePixelRatio=2 instead of global devicePixelRatio=1.
+  t.controller.clickTag('ml', false);
+  t.tick(250);
+  t.tick(350);
+  const scale = t.renderer.scale;
+  assert.deepEqual(t.renderer.pans.at(-1), [800 - 100 * scale, 600 - -50 * scale]);
+});
+
+test('sidebar preserves scrollTop, skips redundant Home rebuilds, skips renders after unmount, and avoids Home flash on save', async () => {
+  const t = await setup();
+  const panel = t.sidebar.all().find(el => el.classes.has('tag-ontology-panel'))!;
+  const initialFirstChild = panel.children[0]!;
+  panel.scrollTop = 180;
+
+  // Note-edit refresh (same dictionary, same settings) skips rebuilding Home DOM and keeps scrollTop.
+  t.owner.model = new Ontology(t.owner.raw, [{ path: 'Note.md', tags: ['ml'] }]);
+  t.controller.refresh(false);
+  assert.equal(panel.children[0], initialFirstChild, 'Home DOM is reused when dictionary and color settings did not change');
+  assert.equal(panel.scrollTop, 180, 'scrollTop is preserved');
+
+  // Inspecting a tag preserves scrollTop when refreshed on the same tag, and resets on view switch.
+  t.search('ml');
+  assert.equal(panel.scrollTop, 0, 'navigating to a new tag starts at top');
+  panel.scrollTop = 120;
+  t.controller.renderPanel();
+  assert.equal(panel.scrollTop, 120, 're-rendering the same tag preserves scrollTop');
+
+  // Saving a new tag calls reload() before showSelection(), so Home never flashes between save and reload.
+  const headingsDuringReload: string[] = [];
+  const origReload = t.owner.reload;
+  t.owner.reload = async () => {
+    headingsDuringReload.push(heading(t) ?? '');
+    await origReload();
+  };
+  t.click('New tag');
+  type(field(t, 'Name'), 'brand-new');
+  t.click('Add');
+  await settle();
+  assert.equal(heading(t), 'brand-new');
+  assert.equal(headingsDuringReload.includes('Root tags (2)'), false, 'save does not flash Home before reload');
+
+  // Unmounting (closing DictionaryView) prevents subsequent renders on detached panels.
+  const childrenBeforeUnmount = panel.children.length;
+  t.controller.unmount(t.sidebar);
+  t.controller.renderPanel();
+  assert.equal(panel.children.length, childrenBeforeUnmount);
 });
