@@ -446,3 +446,63 @@ test('explorer links early before cytoscape loads and localizes note/group cards
     view.onunload();
   }
 });
+
+test('explorer defers hidden draw/recolor until visible and skips unchanged theme mutations', async () => {
+  class El {
+    children: El[] = []; classes = new Set<string>(); attrs: Record<string, string> = {}; hidden = false; text = '';
+    events = new Map<string, ((e?: unknown) => void)[]>();
+    doc = { body: {} };
+    createDiv(options: string | { cls?: string; text?: string } = '') {
+      const child = new El(), cls = typeof options === 'string' ? options : options.cls ?? '';
+      for (const c of cls.split(' ')) if (c) child.classes.add(c);
+      this.children.push(child); return child;
+    }
+    createEl(_tag: string, opts?: { cls?: string; text?: string }) { return this.createDiv(opts?.cls); }
+    setText(t: string) { this.text = t; }
+    setAttribute(k: string, v: string) { this.attrs[k] = v; }
+    setCssProps() {}
+    querySelectorAll() { return []; } querySelector() { return null; }
+    addClass(cls: string) { this.classes.add(cls); } removeClass(cls: string) { this.classes.delete(cls); }
+    toggleClass(cls: string, on: boolean) { if (on) this.classes.add(cls); else this.classes.delete(cls); }
+    empty() { this.children = []; } isShown() { return true; }
+    addEventListener(type: string, fn: (e?: unknown) => void) { const list = this.events.get(type) ?? []; list.push(fn); this.events.set(type, list); }
+  }
+  let styleCalls = 0;
+  let cssTrigger = () => {};
+  const fakeCy = {
+    width: () => 800,
+    on() {},
+    getElementById: () => ({ empty: () => true, nonempty: () => false, data: () => ({}), remove() {} }),
+    nodes: () => Object.assign([], { empty: () => true, nonempty: () => false, forEach() {} }),
+    edges: () => ({ filter: () => ({ remove() {} }), remove() {} }),
+    elements: () => ({ unselect() {}, remove() {} }),
+    style() { styleCalls++; }, resize() {}, destroy() {},
+  };
+  const { View } = await loadExplorer({ cytoscape: () => fakeCy });
+  const model = new Ontology({ a: { description: '', broader: [] } }, []);
+  const owner = {
+    model, settings: { ...settings.DEFAULT_SETTINGS },
+    native: { selectedTag: undefined, explorer: undefined, renderPanel() {}, link() {}, unlink() {} },
+    tagColor: () => '#123456',
+    app: {
+      workspace: { on: (_ev: string, fn: () => void) => { cssTrigger = fn; return () => {}; } },
+      vault: { on: () => () => {}, getAbstractFileByPath: () => null },
+    },
+  };
+  const view = new View(new El(), owner, {}) as InstanceType<typeof View> & { setVisible(v: boolean): void };
+  view.setVisible(true);
+  await view.open();
+  styleCalls = 0;
+
+  // Unchanged theme colors/font do not trigger cy.style() or SVG redraws.
+  cssTrigger();
+  assert.equal(styleCalls, 0, 'recolor skips redraw when CSS theme values are unchanged');
+
+  // Hidden draw('refresh') defers until setVisible(true).
+  view.setVisible(false);
+  view.draw('refresh');
+  assert.equal(styleCalls, 0, 'hidden explorer defers draw until visible');
+  view.setVisible(true);
+  assert.equal(styleCalls, 1, 'becoming visible flushes deferred draw');
+  view.onunload();
+});

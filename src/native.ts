@@ -13,7 +13,7 @@ import type { Settings } from './settings.ts';
 import { TagSuggest } from './search.ts';
 import { groupNonCanonical, groupRedundant } from './check.ts';
 import { TAKE_OUT, relativeTime } from './explorer-layout.ts';
-import { t, tPlural, translateTagNameError } from './i18n/index.ts';
+import { getLocale, t, tPlural, translateTagNameError } from './i18n/index.ts';
 import type { StringMessageKey } from './i18n/locales/en.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
 
@@ -109,36 +109,6 @@ export const DOUBLE_CLICK_MS = 200;
 // Stands in for the highlighted node while Focus fades something: no node links to this id.
 const FADED = { id: '\0focus' };
 
-// How far in from each side of a graph view the controls drawn over it reach, in CSS pixels plus a gap: the toolbar column on
-// the left (a row along the top in a short pane) with the legend under it, the view actions row and status line at the bottom,
-// and the settings buttons or panel on the right. Fits use the rest.
-export function coveredEdges(view: HTMLElement) {
-  const box = view.getBoundingClientRect(), gap = 12, edge = { left: 0, right: 0, top: 0, bottom: 0 };
-  for (const tools of Array.from(view.querySelectorAll('.tag-ontology-tools'))) {
-    const row = getComputedStyle(tools).flexDirection === 'row';
-    for (const el of Array.from(tools.children)) {
-      const rect = el.getBoundingClientRect();
-      if (!rect.width) continue;
-      if (row) edge.top = Math.max(edge.top, rect.bottom - box.top + gap);
-      else edge.left = Math.max(edge.left, rect.right - box.left + gap);
-    }
-  }
-  for (const el of Array.from(view.querySelectorAll('.tag-ontology-legend'))) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width) edge.left = Math.max(edge.left, rect.right - box.left + gap);
-  }
-  for (const el of Array.from(view.querySelectorAll('.tag-ontology-actions, .tag-ontology-recenter, .tag-ontology-status'))) {
-    const rect = el.getBoundingClientRect();
-    if (rect.height) edge.bottom = Math.max(edge.bottom, box.bottom - rect.top + gap);
-  }
-  for (const el of Array.from(view.querySelectorAll('.graph-controls'))) {
-    const rect = el.getBoundingClientRect();
-    if (rect.width) edge.right = Math.max(edge.right, box.right - rect.left + gap);
-  }
-  return edge;
-}
-export type CoveredEdges = ReturnType<typeof coveredEdges>;
-
 const sameSet = (a?: Set<string>, b?: Set<string>) => a === b || (!!a && !!b && a.size === b.size && [...a].every(id => b.has(id)));
 // The renderer's color format. The core graph redraws for every node whose color is a different object, so each color is made once.
 const colors = new Map<string, NodeColor>();
@@ -182,7 +152,10 @@ export class NativeGraphs {
   private linked = new Set<LinkedGraph>();
   private failed = new WeakSet<WorkspaceLeaf>();
   // One sidebar panel serves every graph tab: a tag's details, the dictionary check, or the root tags until either is chosen.
+  private panelRoot?: HTMLElement;
   private panel?: HTMLElement;
+  private panelKey?: string;
+  private homeKey?: string;
   private history: PanelView[] = [{ kind: 'roots' }]; private at = 0;
   private nav: Partial<Record<'back' | 'forward' | 'home' | 'add' | 'edit' | 'expand', HTMLButtonElement>> = {};
   private mode?: Mode; private saving = false; private searchBox?: HTMLInputElement;
@@ -518,6 +491,9 @@ export class NativeGraphs {
 
   // Called by the sidebar view whenever Obsidian opens it.
   mount(el: HTMLElement) {
+    this.panelRoot = el;
+    this.panelKey = undefined;
+    this.homeKey = undefined;
     el.empty(); el.addClass('tag-ontology-sidebar');
     const bar = el.createDiv('tag-ontology-nav');
     this.nav.back = this.navButton(bar, 'arrow-left', t('sidebar.back'), () => this.step(-1));
@@ -557,6 +533,16 @@ export class NativeGraphs {
     this.panel = el.createDiv('tag-ontology-panel');
     // Obsidian mounts again when the tab is reopened; an open form comes back with it.
     if (this.mode) this.drawForm(); else this.renderPanel();
+  }
+
+  unmount(el?: HTMLElement) {
+    if (el && this.panelRoot !== el) return;
+    this.panelRoot = undefined;
+    this.panel = undefined;
+    this.searchBox = undefined;
+    this.nav = {};
+    this.panelKey = undefined;
+    this.homeKey = undefined;
   }
 
   refreshLocale() {
@@ -939,7 +925,7 @@ export class NativeGraphs {
     // the other way (after a pinch its targetScale can still hold an older, smaller zoom). It starts from the zoom on screen
     // and never zooms out. After the move the node stays centered while the force layout settles, and the zoom follows
     // its size, which changes when expanding changes its links.
-    const ratio = devicePixelRatio, from = r.scale, node0 = r.nodes.find(n => n.id === id);
+    const ratio = session.view.contentEl.win?.devicePixelRatio ?? devicePixelRatio, from = r.scale, node0 = r.nodes.find(n => n.id === id);
     if (!node0) return;
     const startX = node0.x * from + (r.panX ?? 0), startY = node0.y * from + (r.panY ?? 0);
     const center = (progress: number) => {
@@ -987,16 +973,55 @@ export class NativeGraphs {
     // An open form is never rebuilt here: refreshes come with every note edit and would drop what is being typed.
     if (this.mode) return;
     const panel = this.panel, model = this.owner.model, error = this.owner.error;
-    if (!panel) return;
-    if (this.missing()) { this.closedDetails.clear(); this.groupState = undefined; panel.empty(); this.notFound(panel); return; }
+    if (!panel || panel.isConnected === false) return;
+    if (this.missing()) {
+      this.closedDetails.clear(); this.groupState = undefined;
+      this.panelKey = undefined; this.homeKey = undefined;
+      panel.empty(); this.notFound(panel); return;
+    }
     if (!model && !error) return;
+    const settings = this.owner.settings;
+    const tint = this.owner.tagColor(this.selected);
+    const view = this.history[this.at];
+    const nextKind = this.checking ? 'check'
+      : this.selected && model?.entries.has(this.selected) ? `tag:${this.selected}`
+      : model && view.kind === 'note' && this.owner.app.vault.getAbstractFileByPath(view.path) instanceof TFile ? `note:${view.path}`
+      : model && view.kind === 'group' && (view.source ?? this.explorer)?.groupNotes(view.tag) ? `group:${view.tag}`
+      : model ? 'home' : 'error';
+    if (nextKind === 'home' && model) {
+      const hierarchyKey = settings.customColors && settings.hierarchyColors
+        ? [...model.entries].map(([tag, entry]) => [tag, entry.broader ?? []])
+        : [...model.entries.keys()];
+      const homeKey = JSON.stringify([
+        error ?? '',
+        model.roots,
+        hierarchyKey,
+        settings.customColors,
+        settings.hierarchyColors,
+        settings.customColors && settings.hierarchyColors ? settings.hierarchyPalette : [],
+        settings.customColors ? settings.tagColor : '',
+        settings.customColors && !settings.tagColor ? this.owner.tagColor() : '',
+        settings.tagListStyle,
+        getLocale(),
+      ]);
+      if (this.panelKey === 'home' && this.homeKey === homeKey) {
+        panel.setCssProps({ '--tag-ontology-color': tint });
+        panel.toggleClass('tag-ontology-tinted', settings.customColors);
+        return;
+      }
+      this.homeKey = homeKey;
+    } else {
+      this.homeKey = undefined;
+    }
+    const scrollTop = panel.scrollTop;
+    const sameView = this.panelKey === nextKind;
+    this.panelKey = nextKind;
     panel.empty();
     if (error) this.loadError(panel, error);
-    if (!model) return;
-    panel.setCssProps({ '--tag-ontology-color': this.owner.tagColor(this.selected) });
+    if (!model) { if (sameView && typeof scrollTop === 'number') panel.scrollTop = scrollTop; return; }
+    panel.setCssProps({ '--tag-ontology-color': tint });
     // The sidebar's tags match the graph's whenever custom colors are on; the title has its own setting.
-    panel.toggleClass('tag-ontology-tinted', this.owner.settings.customColors);
-    const view = this.history[this.at];
+    panel.toggleClass('tag-ontology-tinted', settings.customColors);
     if (this.checking) this.inventory(panel, model);
     else if (this.selected && model.entries.has(this.selected)) this.inspect(panel, model, this.selected);
     else if (view.kind === 'note' && this.owner.app.vault.getAbstractFileByPath(view.path) instanceof TFile) this.noteView(panel, model, view.path);
@@ -1005,6 +1030,8 @@ export class NativeGraphs {
       this.groupView(panel, view.tag, source.groupNotes(view.tag)!, source);
     }
     else { this.closedDetails.clear(); this.groupState = undefined; this.home(panel, model); }
+    if (sameView && typeof scrollTop === 'number') panel.scrollTop = scrollTop;
+    else if (!sameView && typeof panel.scrollTop === 'number') panel.scrollTop = 0;
   }
 
   private home(panel: HTMLElement, model: Ontology) {
@@ -1245,6 +1272,7 @@ export class NativeGraphs {
   private drawForm(focusInput = true) {
     const panel = this.panel, mode = this.mode, model = this.owner.model;
     if (!panel || !mode || !model) return;
+    this.panelKey = undefined; this.homeKey = undefined;
     panel.empty(); this.syncNav();
     const { base, draft } = mode, tag = mode.kind === 'edit' ? mode.tag : undefined, form = panel.createDiv('tag-ontology-form');
     if (tag === undefined) form.createEl('h3', { text: t('sidebar.newTagTitle') });
@@ -1406,8 +1434,8 @@ export class NativeGraphs {
       }
       this.mode = undefined;
       this.go({ kind: 'tag', tag: name });
-      this.showSelection();
       await this.owner.reload();
+      this.showSelection();
       return true;
     } finally { this.saving = false; this.syncForm(); }
   }
@@ -1493,17 +1521,16 @@ export class NativeGraphs {
   private fit(session: Session) {
     if (session.mode !== '2d') return;
     session.moved = true; session.centeredView = undefined; this.syncRecenter(session);
-    if (session.choice === 'mindmap' && session.mindmap) { session.mindmap.fit(coveredEdges(session.view.contentEl)); return; }
+    if (session.choice === 'mindmap' && session.mindmap) { session.mindmap.fit(); return; }
     const r = session.renderer;
     if (!r.width || !r.height || !r.nodes.length) return;
     // One pass rather than Math.min(...xs): spreading a graph of about 125,000 nodes into one call overflows the stack.
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
     for (const { x, y } of r.nodes) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
-    // The graph fits in the space the toolbar, legend, status line and the core settings buttons leave uncovered.
-    const edge = coveredEdges(session.view.contentEl), width = Math.max(1, r.width - edge.left - edge.right), height = Math.max(1, r.height - edge.top - edge.bottom);
-    const scale = Math.min(1.4, width * devicePixelRatio / (right - left + 220), height * devicePixelRatio / (bottom - top + 220));
+    const ratio = session.view.contentEl.win?.devicePixelRatio ?? devicePixelRatio;
+    const scale = Math.min(1.4, r.width * ratio / (right - left + 220), r.height * ratio / (bottom - top + 220));
     r.targetScale = scale; r.setScale(scale);
-    r.setPan((edge.left + width / 2) * devicePixelRatio - (left + right) / 2 * scale, (edge.top + height / 2) * devicePixelRatio - (top + bottom) / 2 * scale);
+    r.setPan(r.width * ratio / 2 - (left + right) / 2 * scale, r.height * ratio / 2 - (top + bottom) / 2 * scale);
     r.changed();
   }
 

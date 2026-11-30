@@ -19,8 +19,6 @@ interface Card { el: HTMLElement; name: HTMLButtonElement; toggle: HTMLButtonEle
 
 // Cytoscape supplies pan, zoom and fit; real DOM buttons keep labels and branch controls keyboard accessible.
 export class MindMap {
-  // How far the view's own controls reach in from its sides, kept for fits after a resize.
-  private covered = { left: 0, right: 0, top: 0, bottom: 0 };
   private cy?: Core;
   private data?: MindMapData;
   private closed = false;
@@ -189,13 +187,12 @@ export class MindMap {
   }
 
   private ready(): boolean { return !!this.cy?.width() && !!this.cy.height() && !!this.data?.nodes.length; }
-  // The part of the view the toolbar, legend and settings buttons leave uncovered, and the zoom that fits the map in it with a
-  // 64px margin, like cy.fit(undefined, 64).
+  // The full view area and the zoom that fits the map in it with a 64px margin, like cy.fit(undefined, 64).
   private fitArea() {
-    const cy = this.cy!, { left, right, top, bottom } = this.covered, pad = 64, box = cy.elements().boundingBox();
-    const width = Math.max(1, cy.width() - left - right), height = Math.max(1, cy.height() - top - bottom);
+    const cy = this.cy!, pad = 64, box = cy.elements().boundingBox();
+    const width = Math.max(1, cy.width()), height = Math.max(1, cy.height());
     const zoom = Math.min(Math.max(1, width - 2 * pad) / Math.max(1, box.w), Math.max(1, height - 2 * pad) / Math.max(1, box.h));
-    return { left, top, width, height, box, zoom };
+    return { width, height, box, zoom };
   }
   // Zooming out stops when the map takes half of the room Fit gives it (or at half of 100% for a small map), so it can't shrink
   // to a dot, and Fit always lands above it. The limit never rises above the current zoom: after a branch closes the view stays
@@ -206,16 +203,16 @@ export class MindMap {
   }
   private fitWhenReady(): void {
     if (!this.pendingFit || !this.ready()) return;
-    const cy = this.cy!, { left, top, width, height, box, zoom: fits } = this.fitArea();
+    const cy = this.cy!, { width, height, box, zoom: fits } = this.fitArea();
     let zoom = Math.min(cy.maxZoom(), fits);
     if (this.data!.nodes.length === 1) zoom = Math.min(zoom, 1);
     // Cytoscape clamps the viewport to the limit, which an earlier, smaller view may have left above this fit.
     cy.minZoom(Math.min(cy.minZoom(), zoom));
-    cy.viewport({ zoom, pan: { x: left + width / 2 - (box.x1 + box.w / 2) * zoom, y: top + height / 2 - (box.y1 + box.h / 2) * zoom } });
+    cy.viewport({ zoom, pan: { x: width / 2 - (box.x1 + box.w / 2) * zoom, y: height / 2 - (box.y1 + box.h / 2) * zoom } });
     this.pendingFit = false;
     this.limitZoom();
   }
-  fit(covered = this.covered): void { this.centering = false; this.covered = covered; this.pendingFit = true; this.fitWhenReady(); this.startActions.onMove?.(); }
+  fit(): void { this.centering = false; this.pendingFit = true; this.fitWhenReady(); this.startActions.onMove?.(); }
   focusOn(id: string): void {
     const node = this.cy?.getElementById(id);
     if (!node?.nonempty()) return;

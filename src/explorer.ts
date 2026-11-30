@@ -52,6 +52,9 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
 
   private syncModes = () => {};
   private visible = false;
+  private opened = false;
+  private pendingDraw?: string;
+  private pendingRecolor = false;
   private get app() { return this.owner.app; }
   constructor(readonly contentEl: HTMLElement, private owner: TagOntologyPlugin, private leaf: WorkspaceLeaf) { super(); }
 
@@ -111,9 +114,9 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
     cy.on('tap', 'node[type="group"]', event => this.owner.native.showGroup(this.tagOf(event), this));
     cy.on('dbltap', 'node[type="group"]', event => this.takeLatest(this.tagOf(event)));
     cy.on('cxttap', 'node[type="group"]', event => this.menu(event, [[t('sidebar.takeOutLatest', { count: TAKE_OUT }), 'arrow-down-to-line', () => this.takeLatest(this.tagOf(event))]]));
-    this.registerEvent(this.app.workspace.on('css-change', () => this.recolor()));
+    this.registerEvent(this.app.workspace.on('css-change', () => this.recolor(false)));
     // Obsidian's accent color setting only rewrites the accent variables on <body>, with no css-change, so <body> is watched too.
-    const accentWatch = new MutationObserver(() => this.recolor());
+    const accentWatch = new MutationObserver(() => this.recolor(false));
     accentWatch.observe(this.contentEl.doc.body, { attributes: true, attributeFilter: ['style'] });
     this.register(() => accentWatch.disconnect());
     // A renamed note keeps its card, its place in a group and its sidebar view; deleted ones go on the refresh that follows.
@@ -123,6 +126,7 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
       this.replace(this.cy.getElementById('note:' + oldPath), 'note:' + file.path, { path: file.path });
       this.changed(false);
     }));
+    this.opened = true;
     this.changed();
   }
 
@@ -132,6 +136,7 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
     const cy = this.cy;
     if (!cy) return;
     cy.resize();
+    this.flushPending();
     const node = this.pending ? cy.getElementById(this.pending) : undefined;
     if (!node || !cy.width()) return;
     this.pending = undefined;
@@ -145,10 +150,24 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
     this.syncModes();
   }
 
-  isVisible() { return this.visible && this.contentEl.isShown(); }
+  isVisible() { return this.visible && (this.contentEl.isShown?.() ?? true); }
+
+  private flushPending() {
+    if (!this.isVisible()) return;
+    if (this.pendingDraw) {
+      const operation = this.pendingDraw;
+      this.pendingDraw = undefined;
+      this.draw(operation);
+      return;
+    }
+    if (this.pendingRecolor) this.recolor(false);
+  }
 
   onunload(): void {
     this.closed = true;
+    this.opened = false;
+    this.pendingDraw = undefined;
+    this.pendingRecolor = false;
     this.labels = [];
     this.owner.native.unlink(this);
     this.cy?.destroy(); this.cy = undefined;
@@ -170,10 +189,15 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
     const cy = this.cy, model = this.owner.model;
     this.drawLegend();
     if ((operation !== 'refresh' && operation !== 'settings') || !cy || !model) return;
+    if (this.opened && !this.isVisible()) {
+      this.pendingDraw = this.pendingDraw === 'refresh' || operation === 'refresh' ? 'refresh' : operation;
+      return;
+    }
+    this.pendingDraw = undefined;
     const pruned = pruneCanvas(model, path => this.exists(path), this.onCanvas());
     for (const id of [...pruned.tags.map(tag => 'tag:' + tag), ...pruned.notes.map(path => 'note:' + path), ...pruned.groups.map(tag => 'group:' + tag)]) cy.getElementById(id).remove();
     // Redrawing every card ends in changed(), which refills the groups.
-    this.recolor();
+    this.recolor(true);
   }
 
   refreshLocale(): void {
@@ -517,10 +541,19 @@ export class ExplorerCanvas extends Component implements LinkedGraph, ExplorerPa
   }
 
   // A theme, accent or tag color change redraws every card and line style.
-  private recolor() {
+  private recolor(force = false) {
     const cy = this.cy;
     if (!cy) return;
+    if (this.opened && !this.isVisible()) { this.pendingRecolor = true; return; }
+    this.pendingRecolor = false;
+    const prevColors = this.colors, prevFont = this.theme.font;
     this.readTheme();
+    if (!force && this.colors.tag === prevColors.tag && this.colors.muted === prevColors.muted
+      && this.colors.line === prevColors.line && this.colors.card === prevColors.card
+      && this.colors.border === prevColors.border && this.colors.text === prevColors.text
+      && this.colors.accent === prevColors.accent && this.theme.font === prevFont) {
+      return;
+    }
     cy.style(this.style());
     cy.nodes().forEach(node => this.redraw(node));
     this.changed();

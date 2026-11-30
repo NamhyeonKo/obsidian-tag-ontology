@@ -104,7 +104,8 @@ export default class TagOntologyPlugin extends Plugin {
     const changedOrAttachment = (file: { path: string; children?: unknown }) => {
       if (relevant(file.path) || isAttachmentFile(file)) this.scheduleRefresh(file.path);
     };
-    this.registerEvent(this.app.vault.on('modify', changed));
+    // Notes notify metadataCache.on('changed') once parsed; vault.on('modify') only needs to watch the dictionary file.
+    this.registerEvent(this.app.vault.on('modify', (file: { path: string }) => { if (this.isDictionaryFile(file.path)) this.scheduleRefresh(file.path); }));
     this.registerEvent(this.app.vault.on('create', changedOrAttachment));
     this.registerEvent(this.app.vault.on('delete', changedOrAttachment));
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
@@ -534,6 +535,7 @@ class DictionaryView extends ItemView {
   getDisplayText(): string { return t('views.dictionaryTitle'); }
   getIcon(): string { return ICON; }
   onOpen(): Promise<void> { this.owner.native.mount(this.contentEl); return Promise.resolve(); }
+  onClose(): Promise<void> { this.owner.native.unmount(this.contentEl); return Promise.resolve(); }
 }
 
 const pathDescription = (owner: TagOntologyPlugin) => t('settings.dictionary.path.desc', {

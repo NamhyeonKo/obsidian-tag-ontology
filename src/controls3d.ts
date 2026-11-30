@@ -4,7 +4,7 @@ import { t } from './i18n/index.ts';
 import type { StringMessageKey } from './i18n/locales/en.ts';
 
 export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'reset';
-export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | DisplayChangeKind;
+export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;
 type SectionKey = 'filters' | 'display' | 'forces';
 type FilterToggleKey = 'attachments' | 'existingOnly' | 'orphans';
 

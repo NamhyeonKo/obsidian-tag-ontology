@@ -73,7 +73,7 @@ async function setup(closeBeforeLoad = false, color: (tag: string) => string | u
     throw new Error('Unexpected static import');
   }); await module.evaluate();
   const Constructor = (module.namespace as { MindMap: new(root: Element, select: (tag: string) => void, toggle: (tag: string) => void, start: { app: object; suggest(query: string): never[]; choose(tag?: string): void; color(tag: string): string | undefined; onMove?(): void }) => {
-    draw(data: MindMapData): void; fit(covered?: { left: number; right: number; top: number; bottom: number }): void; focusOn(id: string): void; refreshLocale(): void; destroy(): void;
+    draw(data: MindMapData): void; fit(): void; focusOn(id: string): void; refreshLocale(): void; destroy(): void;
   } }).MindMap;
   const root = new Element(), selected: string[] = [], toggled: string[] = [], chosen: (string | undefined)[] = [];
   const map = new Constructor(root, tag => selected.push(tag), tag => toggled.push(tag), { app: {}, suggest: () => [], choose: tag => chosen.push(tag), color, onMove: () => { moves++; } });
@@ -126,25 +126,23 @@ test('zooming out stops at half the room Fit gives the map, Fit lands above it, 
   t.map.fit(); assert.equal(t.zoom(), 672 / 4040);
   t.resize(400, 600);
   assert.equal(t.min(), 272 / 4040 / 2, 'a narrower pane lowers the limit');
-  // A short pane with the toolbar along the top and the legend at the bottom: 140px left, 12px of it inside the margins.
+  // A short pane fits the tall map to the full viewport height with 64px margins (172 / 1000).
   const tall: MindMapData = { root: 'root', nodes: [...data.nodes, { id: '#low', tag: 'low', name: 'Low', x: 0, y: 980, expandable: false, expanded: false }], edges: [] };
-  t.resize(800, 300); t.map.draw(tall); t.map.fit({ left: 0, right: 0, top: 60, bottom: 100 });
-  assert.equal(t.zoom(), 12 / 1000, 'Fit is not held above the zoom that keeps the map clear of the controls');
+  t.resize(800, 300); t.map.draw(tall); t.map.fit();
+  assert.equal(t.zoom(), 172 / 1000, 'Fit frames the map within the full viewport margins');
   assert.ok(t.min() <= t.zoom() / 2);
   // Zoomed far out on a big map, then a branch closes: the limit stays at the current zoom and the view does not move.
   t.viewport(5, 6, 0.001); t.map.draw(data);
   assert.equal(t.zoom(), 0.001); assert.equal(t.min(), 0.001); t.map.destroy();
 });
 
-test('Fit centers the map in the part of the view the toolbar, legend and settings leave uncovered', async () => {
+test('Fit centers the map at the full viewport center', async () => {
   const t = await setup(); t.resize(800, 600); t.map.draw(data);
-  t.map.fit({ left: 0, right: 0, top: 0, bottom: 0 }); const open = t.pan();
-  t.map.fit({ left: 100, right: 40, top: 0, bottom: 80 });
-  // The free part spans x 100..760 and y 0..520, so its middle is 30 right of and 40 above the view's.
-  assert.equal(t.pan().x - open.x, 30); assert.equal(t.pan().y - open.y, -40);
-  // A toolbar along the top in a short pane: y 60..520, whose middle is 10 above the view's.
-  t.map.fit({ left: 0, right: 0, top: 60, bottom: 80 });
-  assert.equal(t.pan().y - open.y, -10);
+  t.map.fit();
+  // data has one node at (0, 0) with fake box center (0, 0), so pan equals half of (800, 600).
+  assert.equal(t.pan().x, 400); assert.equal(t.pan().y, 300);
+  t.resize(500, 400); t.map.fit();
+  assert.equal(t.pan().x, 250); assert.equal(t.pan().y, 200);
   t.map.destroy();
 });
 
