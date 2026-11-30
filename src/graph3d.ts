@@ -6,7 +6,7 @@ import type SpriteText from 'three-spritetext';
 import type { BufferGeometry, Color, ConeGeometry, CylinderGeometry, Fog, InstancedMesh, LineBasicMaterial, LineDashedMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera, SphereGeometry, Texture, Vector3 } from 'three';
 import type TagOntologyPlugin from './main.ts';
 import { buildLayer, edgeKey, focusIds, linkTone, type EdgeKind, type NativeData } from './layer.ts';
-import { DOUBLE_CLICK_MS, coveredEdges, type LinkedGraph } from './native.ts';
+import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
 import { DEFAULT_SETTINGS, cssColorToHex } from './settings.ts';
 import { arrowAt, cameraDepth, fitView, fogRange, labelBounds, labelScale, springBack, type Point } from './geometry3d.ts';
 import { applySearchFilter, removeOrphans } from './filter3d.ts';
@@ -119,6 +119,8 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private solid: Link3D[] = []; private related: Link3D[] = []; private pointed: Link3D[] = [];
   private linkPositions = new Float64Array(0);
   private linksDirty = true;
+  private labelsDirty = true;
+  private lastFrame?: { cx: number; cy: number; cz: number; fx: number; fy: number; fz: number; tx: number; ty: number; tz: number; height: unknown; fov: number; fade: number; labelSize: number; perspective: boolean };
   private arrowTransform?: Object3D; private arrowUp?: Vector3; private arrowDirection?: Vector3;
 
   private visible = false;
@@ -163,7 +165,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const change3d = (kind: Sync3dChange) => { this.apply3d(kind); this.owner.native.sync3d?.(this, kind); };
     this.controlsPanel = new Controls3D(root, this.owner, {
       onFilters: () => change3d('filters'),
-      onDisplay: kind => change3d(kind),
+      onDisplay: kind => change3d(kind === 'reset' ? 'displayReset' : kind),
       onForces: () => change3d('forces'),
       onDragTension: () => change3d('dragTension'),
       onResetAll: () => change3d('reset'),
@@ -282,12 +284,11 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       const changes = new Set(this.pendingSync3d);
       this.pendingSync3d.clear();
       if (!reshaped) {
-        if (changes.has('reset') || changes.has('arrows')) this.applyDisplay('arrows');
-        else {
-          if (changes.has('nodeSize')) this.applyDisplay('nodeSize');
-          if (changes.has('linkThickness')) this.applyDisplay('linkThickness');
-        }
+        if (changes.has('nodeSize') || changes.has('displayReset')) this.applyDisplay('nodeSize');
+        if (changes.has('reset') || changes.has('displayReset') || changes.has('arrows')) this.applyDisplay('arrows');
+        else if (changes.has('linkThickness')) this.applyDisplay('linkThickness');
       }
+      this.labelsDirty = true;
       if (changes.has('reset') || changes.has('dragTension')) this.syncDragMode();
       if (changes.has('reset') || changes.has('forces')) { this.applyForces(); this.graph?.d3ReheatSimulation(); }
     }
@@ -320,7 +321,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     this.cylinder = undefined; this.thickLinkMaterial = undefined; this.baseKey = undefined;
     this.nodes.clear(); this.links = []; this.shape = undefined; this.labels = [];
     this.hover = undefined; this.lit = undefined;
-    this.homes.clear(); this.springs.clear(); this.dragging = false; this.restoreAlphaMin = false; this.pendingRecolor = false; this.pendingSync3d.clear();
+    this.homes.clear(); this.springs.clear(); this.dragging = false; this.restoreAlphaMin = false; this.pendingRecolor = false; this.pendingSync3d.clear(); this.lastFrame = undefined; this.labelsDirty = true;
     this.controlsPanel?.destroy(); this.controlsPanel = undefined;
     this.contentEl.empty();
   }
@@ -417,6 +418,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       this.lit = focusIds(layer.data, layer.resolved, model, tag, { descendants: settings.focusDescendants, notes: settings.focusNotes });
     }
     this.dotsDirty = true;
+    this.labelsDirty = true;
     if (graph) { this.placeDots(); this.colorLinks(); }
     this.syncRecenter();
   }
@@ -656,25 +658,40 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const three = this.three, arrows = this.arrows;
     if (!three || !arrows) return;
     this.syncLinkAppearance();
-    const color = this.dotColor ??= new three.Color();
+    const normal = new three.Color(this.colors.line);
+    const accent = new three.Color(this.colors.accent);
+    const fadedHex = mix(this.colors.line, this.colors.background, 0.7);
+    const faded = new three.Color(fadedHex);
+    const highlight = { center: this.center, lit: this.lit, hovered: !!this.hover };
+    const toneColor = (link: Link3D) => {
+      const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
+      return tone === 'accent' ? accent : tone === 'faded' ? faded : normal;
+    };
     if (this.displaySettings.linkThickness > 1 && this.thickLinks) {
+      const normalRelated = new three.Color(mix(this.colors.line, this.colors.background, 0.25));
+      const accentRelated = new three.Color(mix(this.colors.accent, this.colors.background, 0.25));
+      const fadedRelated = new three.Color(mix(fadedHex, this.colors.background, 0.25));
       this.links.forEach((link, index) => {
-        const base = this.lineColor(link);
-        color.set(link.kind === 'related' ? mix(base, this.colors.background, 0.25) : base);
-        this.thickLinks!.setColorAt(index, color);
+        const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
+        const c = link.kind === 'related'
+          ? (tone === 'accent' ? accentRelated : tone === 'faded' ? fadedRelated : normalRelated)
+          : (tone === 'accent' ? accent : tone === 'faded' ? faded : normal);
+        this.thickLinks!.setColorAt(index, c);
       });
       if (this.thickLinks.instanceColor) this.thickLinks.instanceColor.needsUpdate = true;
     } else {
       for (const [object, list] of [[this.lines!, this.solid], [this.dashes!, this.related]] as const) {
         const attribute = object.geometry.getAttribute('color') as InstanceType<Three['BufferAttribute']>, values = attribute.array as Float32Array;
         list.forEach((link, index) => {
-          color.set(this.lineColor(link));
-          values.set([color.r, color.g, color.b, color.r, color.g, color.b], index * 6);
+          const c = toneColor(link), pos = index * 6;
+          values[pos] = values[pos + 3] = c.r;
+          values[pos + 1] = values[pos + 4] = c.g;
+          values[pos + 2] = values[pos + 5] = c.b;
         });
         attribute.needsUpdate = true;
       }
     }
-    this.pointed.forEach((link, index) => arrows.setColorAt(index, color.set(this.lineColor(link))));
+    this.pointed.forEach((link, index) => arrows.setColorAt(index, toneColor(link)));
     if (arrows.instanceColor) arrows.instanceColor.needsUpdate = true;
   }
 
@@ -724,19 +741,11 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     if (!points.length) return;
     this.flyDest = undefined;
     if (!this.moved) { this.moved = true; this.syncRecenter(); }
-    // The graph fits in the part of the view the toolbar, legend, status line and settings panel leave uncovered.
-    const width = this.contentEl.clientWidth || 1, height = this.contentEl.clientHeight || 1, edge = coveredEdges(this.contentEl);
-    const free = { width: Math.max(1, width - edge.left - edge.right) / width, height: Math.max(1, height - edge.top - edge.bottom) / height };
-    const camera = graph.camera() as PerspectiveCamera, { center, distance } = fitView(points, camera.fov, camera.aspect, free);
-    // The camera keeps the direction it looks from, and looks off center so the graph's middle sits in the middle of the free
-    // part: that part's middle lies (shiftX, shiftY) pixels right of and below the view's.
+    const camera = graph.camera() as PerspectiveCamera, { center, distance } = fitView(points, camera.fov, camera.aspect);
+    // Keep the current viewing direction while framing the graph at the viewport center.
     const target = (graph.controls() as { target: Point }).target, from = camera.position;
     const dx = from.x - target.x, dy = from.y - target.y, dz = from.z - target.z, length = Math.hypot(dx, dy, dz) || 1;
-    const perPixel = 2 * distance * Math.tan(camera.fov * Math.PI / 360) / height, m = camera.matrixWorld.elements;
-    const shiftX = (edge.left + free.width * width / 2 - width / 2) * perPixel, shiftY = (edge.top + free.height * height / 2 - height / 2) * perPixel;
-    // The camera's right and up directions are the first two columns of its world matrix.
-    const look = { x: center.x - m[0] * shiftX + m[4] * shiftY, y: center.y - m[1] * shiftX + m[5] * shiftY, z: center.z - m[2] * shiftX + m[6] * shiftY };
-    graph.cameraPosition({ x: look.x + dx / length * distance, y: look.y + dy / length * distance, z: look.z + dz / length * distance }, look, 600);
+    graph.cameraPosition({ x: center.x + dx / length * distance, y: center.y + dy / length * distance, z: center.z + dz / length * distance }, center, 600);
   }
 
   // The charge and link forces read the settings when set; the center pull reads them every tick (see gravity).
@@ -767,11 +776,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const graph = this.graph;
     if (!graph) return;
     const view = graph.camera() as PerspectiveCamera, camera = view.position, target = (graph.controls() as { target: typeof camera }).target;
-    // How many pixels tall a TEXT_HEIGHT label is on screen at distance 1.
-    const pixels = graph.height() / (2 * Math.tan(view.fov * Math.PI / 360)) * TEXT_HEIGHT;
-    const bounds = labelBounds(this.owner.settings.labelSize, this.owner.settings.perspectiveLabels);
-    const forward = this.forward ? view.getWorldDirection(this.forward) : undefined;
-    let radius = 0;
+    const hadSprings = this.springs.size > 0;
     const now = performance.now();
     for (const [item, spring] of this.springs) {
       // Pressed again while easing back, it holds still under the pointer, and eases on from there if let go without a move.
@@ -787,7 +792,26 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     }
     const moved = this.placeLinks();
     this.placeDots(moved);
-    const fadeFactor = 2 ** (-this.displaySettings.textFadeThreshold);
+    const forward = this.forward && typeof view.getWorldDirection === 'function' ? view.getWorldDirection(this.forward) : undefined;
+    const height = graph.height();
+    const fade = this.displaySettings.textFadeThreshold, labelSize = this.owner.settings.labelSize, perspective = this.owner.settings.perspectiveLabels;
+    const prev = this.lastFrame;
+    const fx = forward?.x ?? 0, fy = forward?.y ?? 0, fz = forward?.z ?? -1;
+    if (!moved && !hadSprings && !this.labelsDirty && prev
+      && prev.cx === camera.x && prev.cy === camera.y && prev.cz === camera.z
+      && prev.fx === fx && prev.fy === fy && prev.fz === fz
+      && prev.tx === target.x && prev.ty === target.y && prev.tz === target.z
+      && prev.height === height && prev.fov === view.fov
+      && prev.fade === fade && prev.labelSize === labelSize && prev.perspective === perspective) {
+      return;
+    }
+    this.lastFrame = { cx: camera.x, cy: camera.y, cz: camera.z, fx, fy, fz, tx: target.x, ty: target.y, tz: target.z, height, fov: view.fov, fade, labelSize, perspective };
+    this.labelsDirty = false;
+    // How many pixels tall a TEXT_HEIGHT label is on screen at distance 1.
+    const pixels = height / (2 * Math.tan(view.fov * Math.PI / 360)) * TEXT_HEIGHT;
+    const bounds = labelBounds(labelSize, perspective);
+    let radius = 0;
+    const fadeFactor = 2 ** (-fade);
     const labelNear = LABEL_NEAR * fadeFactor, labelFar = LABEL_FAR * fadeFactor;
     for (const item of this.nodes.values()) {
       if (item.x === undefined) continue;
@@ -905,16 +929,25 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     if (syncControls) this.controlsPanel?.sync();
     if (!this.isVisible()) {
       if (change === 'filters' || change === 'reset') this.pendingDraw = this.pendingDraw === 'refresh' ? 'refresh' : 'settings';
-      if (change === 'nodeSize' || change === 'reset') this.dotsDirty = true;
+      if (change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.dotsDirty = true;
+      if (change === 'fade' || change === 'labels' || change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.labelsDirty = true;
       if (change !== 'filters' && change !== 'fade' && change !== 'labels') this.pendingSync3d.add(change);
       return;
     }
     if (change === 'filters') { this.draw('settings'); return; }
     if (change === 'forces') { this.applyForces(); this.graph?.d3ReheatSimulation(); return; }
     if (change === 'dragTension') { this.syncDragMode(); return; }
+    if (change === 'displayReset') {
+      this.applyNodeSize();
+      this.buildLinks();
+      this.colorLinks();
+      this.labelsDirty = true;
+      return;
+    }
     if (change === 'reset') {
       const prevShape = this.shape;
       this.dotsDirty = true;
+      this.labelsDirty = true;
       this.draw('settings');
       if (this.shape === prevShape) { this.buildLinks(); this.colorLinks(); }
       this.syncDragMode();
@@ -922,6 +955,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       this.graph?.d3ReheatSimulation();
       return;
     }
+    if (change === 'fade' || change === 'labels') this.labelsDirty = true;
     this.applyDisplay(change);
   }
 
