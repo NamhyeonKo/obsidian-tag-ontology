@@ -1,7 +1,6 @@
 import type { Settings } from './settings.ts';
 import { Menu, setIcon, setTooltip } from 'obsidian';
-import { paletteGroups, paletteSelection } from './palettes.ts';
-import { getLocale, t } from './i18n/index.ts';
+import { getLocale, paletteGroups, paletteSelection, t } from 'tag-ontology/view';
 
 interface LegendActions { color(depth: number, color: string): void; choose(key: string): void; save(): void }
 const rendered = new WeakMap<HTMLElement, string>();

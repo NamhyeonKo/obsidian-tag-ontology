@@ -4,15 +4,11 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology } from 'tag-ontology';
-import * as layer from '../src/layer.ts';
+import * as view from 'tag-ontology/view';
 import * as palettes from '../src/palettes.ts';
-import * as mindmapLayout from '../src/mindmap-layout.ts';
 import type { MindMapData, MindMapStart } from '../src/mindmap.ts';
-import * as checkModule from '../src/check.ts';
-import * as explorerLayout from '../src/explorer-layout.ts';
-import * as i18n from '../src/i18n/index.ts';
 import { DEFAULT_SETTINGS, type Settings } from '../src/settings.ts';
-import type { NativeData } from '../src/layer.ts';
+import type { NativeData } from 'tag-ontology/view';
 import * as coreModule from 'tag-ontology';
 import { apply, type Change, type RawDictionary, type Usage } from 'tag-ontology';
 
@@ -169,15 +165,11 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
       : specifier === './mindmap.ts' ? { MindMap: TestMindMap }
       : specifier === './graph3d.ts' ? { Graph3DCanvas: Canvas }
       : specifier === './explorer.ts' ? { ExplorerCanvas: Canvas }
-      : specifier === './mindmap-layout.ts' ? { ...mindmapLayout }
       : specifier === './palettes.ts' ? { ...palettes }
-      : specifier === './layout.ts' ? { treePositions: (tags: string[], _edges: unknown, _horizontal: boolean, outside: string[] = []) => { if (layoutFails > 0) { layoutFails--; throw new Error('layout failed'); } layoutOutside.push(outside); return inRow([...tags, ...outside]); } }
+      : specifier === 'tag-ontology/view' ? { ...view, treePositions: (tags: string[], _edges: unknown, _horizontal: boolean, outside: string[] = []) => { if (layoutFails > 0) { layoutFails--; throw new Error('layout failed'); } layoutOutside.push(outside); return inRow([...tags, ...outside]); } }
       : specifier === './search.ts' ? { TagSuggest: class { constructor(_app: unknown, input: Element, source: (query: string) => { tag: string }[], onChoose: (tag: string) => void) { suggests.push({ input, source, onChoose }); } } }
       : specifier === 'tag-ontology' ? { ...coreModule }
-      : specifier === './check.ts' ? { ...checkModule }
-      : specifier === './explorer-layout.ts' ? { ...explorerLayout }
-      : specifier === './i18n/index.ts' ? { ...i18n }
-      : { ...layer };
+      : {};
     return new SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
     }, { context });
@@ -220,7 +212,7 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
     setOptions(options: typeof graphOptions) { Object.assign(graphOptions, options); optionWrites.push(options); },
     onOptionsChange() {},
   };
-  const view = { renderer, contentEl, dataEngine, getViewType: () => 'graph', update() { if (sendOnUpdate) renderer.setData(core()); } }, leaf = { view }, leaves: object[] = [leaf];
+  const graphView = { renderer, contentEl, dataEngine, getViewType: () => 'graph', update() { if (sendOnUpdate) renderer.setData(core()); } }, leaf = { view: graphView }, leaves: object[] = [leaf];
   const owner = {
     get native() { return controller; },
     model: model as Ontology | undefined, settings: { ...DEFAULT_SETTINGS, ...settings }, saves: 0, firstRun,
@@ -228,10 +220,10 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
     paletteEdits: [] as [number, string][], async setPaletteColor(depth: number, color: string) {
       owner.paletteEdits.push([depth, color]);
       const colors = [...owner.settings.hierarchyPalette]; colors[depth] = color;
-      Object.assign(owner.settings, palettes.editPalette(owner.settings, colors)); controller.refresh();
+      Object.assign(owner.settings, view.editPalette(owner.settings, colors)); controller.refresh();
     },
     paletteChoices: [] as string[], paletteDialogs: 0,
-    async choosePalette(key: string) { owner.paletteChoices.push(key); Object.assign(owner.settings, palettes.choosePalette(owner.settings, key)); controller.refresh(); },
+    async choosePalette(key: string) { owner.paletteChoices.push(key); Object.assign(owner.settings, view.choosePalette(owner.settings, key)); controller.refresh(); },
     promptSavePalette() { owner.paletteDialogs++; },
     opened: [] as string[], async openView(graph = '2d') { owner.opened.push(graph); },
     // The plugin reads the accent color from the theme; an empty tag color follows it.
@@ -2531,7 +2523,7 @@ test('refreshLocale updates sidebar labels, preserves inspect details state, tra
     details[0]!.open = false;
     details[0]!.events.get('toggle')?.();
 
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     t.controller.refreshLocale();
     const searchInput = t.sidebar.all().find(el => el.events.has('keydown'))!;
     assert.equal(searchInput.attrs.placeholder, '태그 또는 별칭 검색');
@@ -2546,9 +2538,9 @@ test('refreshLocale updates sidebar labels, preserves inspect details state, tra
     nameInput.value = 'has space';
     nameInput.events.get('input')?.();
     const err = t.sidebar.all().find(el => el.classes.has('tag-ontology-error'));
-    assert.equal(err?.text, i18n.CATALOGS.ko['sidebar.errSpaces']);
+    assert.equal(err?.text, view.CATALOGS.ko['sidebar.errSpaces']);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });
 
@@ -2573,11 +2565,11 @@ test('refreshLocale updates nav tooltips, group relative times, ChoiceModal text
   t.controller.link(three as unknown as LinkedGraph);
 
   try {
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     t.controller.refreshLocale();
     assert.equal(canvasRefreshed, 1, 'embedded and linked Graph3DCanvas refreshes only once');
     for (const key of ['sidebar.back', 'sidebar.forward', 'sidebar.home', 'sidebar.newTag', 'sidebar.editTag'] as const) {
-      assert.ok(navButton(t, i18n.CATALOGS.ko[key]), `missing localized nav button for ${key}`);
+      assert.ok(navButton(t, view.CATALOGS.ko[key]), `missing localized nav button for ${key}`);
     }
 
     t.controller.showGroup('ml');
@@ -2586,30 +2578,30 @@ test('refreshLocale updates nav tooltips, group relative times, ChoiceModal text
     assert.ok(t.sidebar.all().some(el => el.text === '노트 3개 · #ml'));
 
     t.search('ml');
-    t.click(i18n.CATALOGS.ko['sidebar.editTag']);
-    t.click(i18n.CATALOGS.ko['sidebar.addAlias']);
-    const openAlias = t.sidebar.all().find(el => el.attrs.placeholder === i18n.CATALOGS.ko['sidebar.addAlias'])!;
+    t.click(view.CATALOGS.ko['sidebar.editTag']);
+    t.click(view.CATALOGS.ko['sidebar.addAlias']);
+    const openAlias = t.sidebar.all().find(el => el.attrs.placeholder === view.CATALOGS.ko['sidebar.addAlias'])!;
     assert.equal(openAlias.focused, true);
     openAlias.focused = false;
-    i18n.setLocale('en');
+    view.setLocale('en');
     t.controller.refreshLocale();
-    const rerenderedAlias = t.sidebar.all().find(el => el.attrs.placeholder === i18n.CATALOGS.en['sidebar.addAlias'])!;
+    const rerenderedAlias = t.sidebar.all().find(el => el.attrs.placeholder === view.CATALOGS.en['sidebar.addAlias'])!;
     assert.equal(rerenderedAlias.focused, false);
 
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     t.controller.refreshLocale();
-    type(field(t, i18n.CATALOGS.ko['sidebar.description']), 'edited');
-    t.click(i18n.CATALOGS.ko['sidebar.home']);
+    type(field(t, view.CATALOGS.ko['sidebar.description']), 'edited');
+    t.click(view.CATALOGS.ko['sidebar.home']);
     const modal = t.modals.at(-1)!;
-    assert.equal(modal.titleEl.text, i18n.tPlural('sidebar.unsavedModalTitle', 1, { tag: 'ml' }));
+    assert.equal(modal.titleEl.text, view.tPlural('sidebar.unsavedModalTitle', 1, { tag: 'ml' }));
     const buttons = modal.contentEl.all().filter(el => el.tag === 'button').map(el => el.text);
     for (const expected of [
-      i18n.CATALOGS.ko['sidebar.keepEditing'],
-      i18n.CATALOGS.ko['common.save'],
-      i18n.CATALOGS.ko['sidebar.discard'],
+      view.CATALOGS.ko['sidebar.keepEditing'],
+      view.CATALOGS.ko['common.save'],
+      view.CATALOGS.ko['sidebar.discard'],
     ]) assert.ok(buttons.includes(expected), `missing modal button: ${expected}`);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });
 
@@ -2617,7 +2609,7 @@ test('refreshLocale updates 2D graph overlay toolbar, legend, mode bar, context 
   const t = await setup({ customColors: true, hierarchyColors: true });
   t.controller.attach();
   try {
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     t.controller.refreshLocale();
     const legend = t.contentEl.all().find(el => el.classes.has('tag-ontology-legend'))!;
     assert.equal(legend.attrs['aria-label'], '계층 깊이 색상');
@@ -2643,7 +2635,7 @@ test('refreshLocale updates 2D graph overlay toolbar, legend, mode bar, context 
     const mind = await setup({ layout: 'mindmap', customColors: true, hierarchyColors: true });
     mind.controller.attach();
     const map = mindmaps.at(-1)!;
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     mind.controller.refreshLocale();
     assert.equal(map.refreshed, 1);
     assert.ok(mind.contentEl.all().some(el => el.attrs['aria-label'] === '트리 레이아웃에서는 노트를 숨깁니다'));
@@ -2651,7 +2643,7 @@ test('refreshLocale updates 2D graph overlay toolbar, legend, mode bar, context 
     const mindStatus = mind.contentEl.all().find(el => el.classes.has('tag-ontology-status'))!;
     assert.equal((mindStatus as unknown as { textContent: string }).textContent, '가지를 탐색할 시작 태그를 선택하세요.');
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });
 

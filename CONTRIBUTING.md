@@ -15,7 +15,7 @@ Please read through this guide to get started. By participating in this project,
 
 ## Development Setup
 
-This repository holds the Obsidian plugin only. The dictionary rules come from the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) npm package, pinned to an exact version in `package.json`. Changes to the rules, the library or the CLI belong in that repository.
+This repository holds the Obsidian plugin only. The dictionary rules come from the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) npm package, pinned to an exact version in `package.json`. Changes to the rules, the library, the CLI or the shared graph, layout, color, settings and translation code (`tag-ontology/view`) belong in that repository.
 
 To try an unreleased `tag-ontology` change in the plugin, build that checkout and link it, then run `npm ci` again to return to the pinned version:
 

@@ -1,21 +1,15 @@
 import { MindMap, type MindMapData } from './mindmap.ts';
-import { mindmapPositions } from './mindmap-layout.ts';
 import { renderDepthLegend } from './legend.ts';
 import { graphModeBar, modeEnabled, type GraphMode } from './graph-modes.ts';
 import { Graph3DCanvas } from './graph3d.ts';
 import type { Sync3dChange } from './controls3d.ts';
 import { ExplorerCanvas } from './explorer.ts';
 import { ItemView, Modal, Notice, TFile, setIcon, setTooltip, type App, type WorkspaceLeaf } from 'obsidian';
-import { treePositions } from './layout.ts';
 import type TagOntologyPlugin from './main.ts';
-import { buildLayer, edgeKey, focusIds, type EdgeKind, type NativeData, type NodeColor, type Resolved } from './layer.ts';
 import type { Settings } from './settings.ts';
 import { TagSuggest } from './search.ts';
-import { groupNonCanonical, groupRedundant } from './check.ts';
-import { TAKE_OUT, relativeTime } from './explorer-layout.ts';
-import { getLocale, t, tPlural, translateTagNameError } from './i18n/index.ts';
-import type { StringMessageKey } from './i18n/locales/en.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
+import { TAKE_OUT, buildLayer, edgeKey, focusIds, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
 
 interface Texture { constructor: { from(canvas: HTMLCanvasElement): Texture }; destroy(): void }
 interface NativeLink {

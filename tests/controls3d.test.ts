@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import * as settings from '../src/settings.ts';
-import * as i18n from '../src/i18n/index.ts';
+import * as view from 'tag-ontology/view';
 
 class El {
   children: El[] = [];
@@ -159,7 +159,7 @@ async function setup(initial?: Partial<settings.Settings>) {
       setTooltip: (el: El, text: string) => { el.attrs['aria-label'] = text; },
     }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './i18n/index.ts' ? { ...i18n }
+      : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () {
       for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
@@ -290,14 +290,14 @@ test('sync updates controls on open, refreshLocale preserves panel/collapse stat
   assert.equal(sections()[1]!.hasClass('is-collapsed'), true);
 
   try {
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     t.controls.refreshLocale();
     assert.equal(t.panel.hasClass('is-close'), false);
     assert.equal(sections()[1]!.hasClass('is-collapsed'), true);
     const koHeaders = t.panel.all().filter(el => el.classes.has('graph-control-section-header')).map(el => el.text);
     assert.deepEqual(koHeaders, ['필터', '표시', '장력']);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 
   const savesBeforeDestroy = t.owner.saves;

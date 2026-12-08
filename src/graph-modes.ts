@@ -1,8 +1,7 @@
 import { Menu, setIcon, setTooltip, type WorkspaceLeaf } from 'obsidian';
+import { getLocale, t, type StringMessageKey } from 'tag-ontology/view';
 import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
-import { t, getLocale } from './i18n/index.ts';
-import type { StringMessageKey } from './i18n/locales/en.ts';
 
 export type GraphMode = Settings['layout'] | '3d' | 'explorer';
 export const GRAPH_MODES: [GraphMode, string, StringMessageKey][] = [

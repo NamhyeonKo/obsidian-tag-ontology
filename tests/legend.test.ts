@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import * as palettes from '../src/palettes.ts';
-import * as i18n from '../src/i18n/index.ts';
+import * as view from 'tag-ontology/view';
 import { DEFAULT_SETTINGS, type Settings } from '../src/settings.ts';
 
 class DomEl {
@@ -102,8 +102,8 @@ async function setup() {
       ? { Menu, setIcon() {}, setTooltip(el: DomEl, label: string) { el.attrs['aria-label'] = label; } }
       : specifier === './palettes.ts'
         ? { ...palettes }
-        : specifier === './i18n/index.ts'
-          ? { ...i18n }
+        : specifier === 'tag-ontology/view'
+          ? { ...view }
           : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [key, value] of Object.entries(exports)) this.setExport(key, value); }, { context });
   });
@@ -240,7 +240,7 @@ test('renderDepthLegend returns a stop cleanup, ignores disconnected callbacks, 
   assert.deepEqual(popoutRo.counts(), { observers: 1, disconnects: 1 });
 
   try {
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     const custom: Settings = { ...base, hierarchyPalettePreset: 'custom', workingPaletteSource: '', customHierarchyPalette: ['#111111', '#222222'], hierarchyPalette: ['#111111', '#222222'] };
     t.renderDepthLegend(t.legend, custom, actions);
     assert.equal(t.legend.attrs['aria-label'], '계층 깊이 색상');
@@ -252,6 +252,6 @@ test('renderDepthLegend returns a stop cleanup, ignores disconnected callbacks, 
     assert.equal(t.legend.querySelector('.tag-ontology-legend-save')!.attrs['aria-label'], '팔레트를 다른 이름으로 저장…');
     assert.deepEqual(JSON.parse(JSON.stringify(t.legend.querySelectorAll('.tag-ontology-sr').map(el => el.text))), ['루트 · 0', '1단계 이상']);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });

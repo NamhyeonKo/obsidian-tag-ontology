@@ -1,7 +1,6 @@
 import { Setting, debounce, setIcon, setTooltip, type Debouncer } from 'obsidian';
-import { DEFAULT_SETTINGS, FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, type Forces, type Settings } from './settings.ts';
-import { t } from './i18n/index.ts';
-import type { StringMessageKey } from './i18n/locales/en.ts';
+import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, t, type Forces, type StringMessageKey } from 'tag-ontology/view';
+import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 
 export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'reset';
 export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;

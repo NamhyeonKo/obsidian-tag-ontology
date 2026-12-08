@@ -5,14 +5,11 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology, isIncludedNote } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
-import * as colors from '../src/colors.ts';
+import * as view from 'tag-ontology/view';
 import * as palettes from '../src/palettes.ts';
-import * as i18n from '../src/i18n/index.ts';
-import * as i18nTypes from '../src/i18n/types.ts';
 import * as coreModule from 'tag-ontology';
-import { vaultData } from '../src/vault-data.ts';
 import { apply, draftOf, serialize, type Change, type RawDictionary } from 'tag-ontology';
-import type { NativeData } from '../src/layer.ts';
+import type { NativeData } from 'tag-ontology/view';
 import type { Setting, SettingDefinitionItem, SettingDefinitionGroup } from 'obsidian';
 
 const dictionarySetting = (tab: { getSettingDefinitions(): SettingDefinitionItem[] }) =>
@@ -221,13 +218,10 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
     const exports: Record<string, unknown> = specifier === 'obsidian'
       ? { requireApiVersion: (version: string) => version === '1.8.7' ? api187 : modernSettings, getLanguage: () => appLanguage, moment: { locale: () => appLanguage }, Modal: TestModal, Plugin, ItemView: class {}, PluginSettingTab: TestPluginSettingTab, Setting: TestSetting, TFile: File, getAllTags: (cache?: { tags?: string[] }) => cache?.tags ?? [],
         Notice: class { constructor(message: string) { notices.push(message); } } }
-      : specifier === './colors.ts' ? { ...colors }
+      : specifier === 'tag-ontology/view' ? { ...view }
       : specifier === './palettes.ts' ? { ...palettes }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './i18n/index.ts' ? { ...i18n }
-      : specifier === './i18n/types.ts' ? { ...i18nTypes }
       : specifier === 'tag-ontology' ? { ...coreModule }
-      : specifier === './vault-data.ts' ? { vaultData }
       : specifier === './graph3d.ts' ? { VIEW_3D: 'tag-ontology-3d', Graph3DView: class {} }
       : specifier === './explorer.ts' ? { VIEW_EXPLORER: 'tag-ontology-explorer', ExplorerView: class {} }
       : { NativeGraphs, PANEL_VIEW: 'tag-ontology-panel' };
@@ -1203,8 +1197,8 @@ test('depth coloring resolves each tag and falls back to the saved color when di
     root: { description: '', broader: [] }, child: { description: '', broader: ['root'] }, loose: { description: '' },
   }, []);
   Object.assign(t.plugin.settings, { customColors: true, hierarchyColors: true, tagColor: '#12ab3c' });
-  assert.equal(t.plugin.tagColor('root'), colors.PALETTE[0]);
-  assert.equal(t.plugin.tagColor('child'), colors.PALETTE[1]);
+  assert.equal(t.plugin.tagColor('root'), view.PALETTE[0]);
+  assert.equal(t.plugin.tagColor('child'), view.PALETTE[1]);
   assert.equal(t.plugin.tagColor('loose'), '#12ab3c');
   assert.equal(t.plugin.tagColor('unknown'), '#12ab3c');
   assert.equal(t.plugin.tagColor(), '#12ab3c');
@@ -1220,16 +1214,16 @@ test('palette presets and individual depth pickers save colors and stay in sync'
   const child = () => [...t.settingRows].reverse().find(row => row.name === '1')!;
   assert.equal(preset.dropdownValue, 'default');
   preset.dropdownChanged!('pastel'); await settle();
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.PALETTE_PRESETS.pastel.colors);
-  assert.equal(root().colorValue, colors.PALETTE_PRESETS.pastel.colors[0]);
-  assert.equal(child().colorValue, colors.PALETTE_PRESETS.pastel.colors[1]);
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.PALETTE_PRESETS.pastel.colors);
+  assert.equal(root().colorValue, view.PALETTE_PRESETS.pastel.colors[0]);
+  assert.equal(child().colorValue, view.PALETTE_PRESETS.pastel.colors[1]);
   await root().colorChanged!('#123456');
   assert.equal(t.plugin.settings.hierarchyPalette[0], '#123456');
-  assert.equal(t.plugin.settings.hierarchyPalette[1], colors.PALETTE_PRESETS.pastel.colors[1]);
+  assert.equal(t.plugin.settings.hierarchyPalette[1], view.PALETTE_PRESETS.pastel.colors[1]);
   assert.equal(preset.dropdownValue, 'custom');
   preset.dropdownChanged!('default'); await settle();
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.PALETTE);
-  assert.equal(root().colorValue, colors.PALETTE[0]);
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.PALETTE);
+  assert.equal(root().colorValue, view.PALETTE[0]);
 });
 
 test('palette levels can grow and shrink, and presets preserve the chosen count', async () => {
@@ -1241,7 +1235,7 @@ test('palette levels can grow and shrink, and presets preserve the chosen count'
   assert.ok(t.settingRows.some(row => row.name === '8'));
   preset.dropdownChanged!('warm'); await settle();
   assert.equal(t.plugin.settings.hierarchyPalette.length, 9);
-  assert.equal(t.plugin.settings.hierarchyPalette[8], colors.PALETTE_PRESETS.warm.colors[0]);
+  assert.equal(t.plugin.settings.hierarchyPalette[8], view.PALETTE_PRESETS.warm.colors[0]);
   for (let i = 0; i < 10; i++) { preset.buttons[1](); await settle(); }
   assert.equal(t.plugin.settings.hierarchyPalette.length, 1);
   assert.equal(preset.dropdownValue, 'warm');
@@ -1254,13 +1248,13 @@ test('gradient presets resample on resize, survive settings reopen, and hand edi
   (t.settingTabs[0] as { display(): void }).display();
   let row = t.settingRows.find(row => row.name === 'Palette')!;
   row.dropdownChanged!('blue-gradient'); await settle();
-  const preset = colors.PALETTE_PRESETS['blue-gradient'];
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.paletteFor(preset, 8));
+  const preset = view.PALETTE_PRESETS['blue-gradient'];
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.paletteFor(preset, 8));
   row.buttons[0](); await settle();
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.paletteFor(preset, 9));
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.paletteFor(preset, 9));
   assert.equal(row.dropdownValue, 'blue-gradient');
   row.buttons[1](); await settle();
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.paletteFor(preset, 8));
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.paletteFor(preset, 8));
   (t.settingTabs[0] as { display(): void }).display();
   row = [...t.settingRows].reverse().find(row => row.name === 'Palette')!;
   assert.equal(row.dropdownValue, 'blue-gradient');
@@ -1270,7 +1264,7 @@ test('gradient presets resample on resize, survive settings reopen, and hand edi
   row.buttons[0](); await settle();
   assert.equal(t.plugin.settings.hierarchyPalette[0], '#123456');
   row.dropdownChanged!('purple-gradient'); await settle();
-  assert.deepEqual(t.plugin.settings.hierarchyPalette, colors.paletteFor(colors.PALETTE_PRESETS['purple-gradient'], 9));
+  assert.deepEqual(t.plugin.settings.hierarchyPalette, view.paletteFor(view.PALETTE_PRESETS['purple-gradient'], 9));
 });
 
 
@@ -1307,7 +1301,7 @@ test('custom palette is restored after presets, other settings and restart', asy
 
 test('editing a graph legend color saves the whole active preset as custom and restores it after restart', async () => {
   const t = await setup(); t.ready(); await settle();
-  Object.assign(t.plugin.settings, { hierarchyPalette: colors.paletteFor(colors.PALETTE_PRESETS.rainbow, 10), hierarchyPalettePreset: 'rainbow' });
+  Object.assign(t.plugin.settings, { hierarchyPalette: view.paletteFor(view.PALETTE_PRESETS.rainbow, 10), hierarchyPalettePreset: 'rainbow' });
   const expected = [...t.plugin.settings.hierarchyPalette]; expected[2] = '#123456';
   await t.plugin.setPaletteColor(2, '#123456');
   assert.deepEqual([...t.plugin.settings.hierarchyPalette], expected);
@@ -1476,7 +1470,7 @@ test('language setting follows Obsidian language automatically (including pre-1.
   try {
     const koAuto = await setup(Promise.resolve({ locationNoticeShown: true }), { appLanguage: 'ko', api187: true });
     await koAuto.loaded;
-    assert.equal(i18n.getLocale(), 'ko');
+    assert.equal(view.getLocale(), 'ko');
     assert.equal(koAuto.ribbons[0], 'Tag Ontology 열기');
     assert.equal(koAuto.commandNames.get('open-graph'), '그래프 열기');
     const koTab = koAuto.settingTabs[0] as { getSettingDefinitions(): SettingDefinitionItem[]; setControlValue(key: string, value: unknown): Promise<void>; definitions?: SettingDefinitionItem[]; display(): void };
@@ -1484,11 +1478,11 @@ test('language setting follows Obsidian language automatically (including pre-1.
 
     const jaFallback = await setup(Promise.resolve({ locationNoticeShown: true }), { appLanguage: 'ja', api187: false });
     await jaFallback.loaded;
-    assert.equal(i18n.getLocale(), 'ja');
+    assert.equal(view.getLocale(), 'ja');
     assert.equal(jaFallback.commandNames.get('reload-dictionary'), '辞書を再読み込み');
 
     await koTab.setControlValue('language', 'de');
-    assert.equal(i18n.getLocale(), 'de');
+    assert.equal(view.getLocale(), 'de');
     assert.equal(koAuto.plugin.settings.language, 'de');
     assert.equal((koTab.definitions?.[0] as SettingDefinitionGroup).heading, 'Allgemein');
     assert.ok(koAuto.plugin.native.calls.includes('refresh-locale'));
@@ -1500,9 +1494,9 @@ test('language setting follows Obsidian language automatically (including pre-1.
     conflict.vault.text = JSON.stringify({ root: { description: 'Changed outside', broader: [] } });
     const saved = await conflict.plugin.saveChange({ kind: 'edit', tag: 'root', draft: { ...draftOf(base, 'root'), description: 'Mine' } }, base);
     assert.equal(saved, false);
-    assert.equal(conflict.notices.at(-1), i18n.CATALOGS.ko['notice.conflict']);
+    assert.equal(conflict.notices.at(-1), view.CATALOGS.ko['notice.conflict']);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });
 
@@ -1515,23 +1509,23 @@ test('legacySettings re-renders on language switch and palette modals localize u
     tab.display();
     const lang = t.settingRows.find(row => row.name === 'Language')!;
     await lang.dropdownChanged!('ko');
-    assert.ok(t.settingRows.some(row => row.name === i18n.CATALOGS.ko['settings.general.language.name']));
-    assert.ok(t.settingRows.some(row => row.name === i18n.CATALOGS.ko['settings.dictionary.path.name']));
+    assert.ok(t.settingRows.some(row => row.name === view.CATALOGS.ko['settings.general.language.name']));
+    assert.ok(t.settingRows.some(row => row.name === view.CATALOGS.ko['settings.dictionary.path.name']));
 
     t.plugin.managePalettes();
-    assert.equal(t.modals.at(-1)!.title, i18n.CATALOGS.ko['palettes.myPalettes']);
-    assert.equal(t.settingRows.at(-1)!.name, i18n.CATALOGS.ko['palettes.empty']);
+    assert.equal(t.modals.at(-1)!.title, view.CATALOGS.ko['palettes.myPalettes']);
+    assert.equal(t.settingRows.at(-1)!.name, view.CATALOGS.ko['palettes.empty']);
 
     t.plugin.promptSavePalette();
     const nameModal = t.modals.at(-1)!;
-    assert.equal(nameModal.title, i18n.CATALOGS.ko['palettes.saveTitle']);
-    const nameInput = [...t.settingRows].reverse().find(row => row.name === i18n.CATALOGS.ko['palettes.nameLabel'])!;
-    const saveRow = [...t.settingRows].reverse().find(row => row.buttonNames.includes(i18n.CATALOGS.ko['palettes.saveButton']))!;
+    assert.equal(nameModal.title, view.CATALOGS.ko['palettes.saveTitle']);
+    const nameInput = [...t.settingRows].reverse().find(row => row.name === view.CATALOGS.ko['palettes.nameLabel'])!;
+    const saveRow = [...t.settingRows].reverse().find(row => row.buttonNames.includes(view.CATALOGS.ko['palettes.saveButton']))!;
     nameInput.textValue = '';
     saveRow.buttons[0]();
     await settle();
     assert.equal(nameModal.closed, false);
-    assert.equal(nameModal.errorText, i18n.CATALOGS.ko['palettes.errInvalidName']);
+    assert.equal(nameModal.errorText, view.CATALOGS.ko['palettes.errInvalidName']);
 
     nameInput.textValue = 'Study';
     saveRow.buttons[0]();
@@ -1542,6 +1536,6 @@ test('legacySettings re-renders on language switch and palette modals localize u
     const entry = [...t.settingRows].reverse().find(row => row.name === 'Study');
     assert.equal(entry?.desc, '8개 색상 단계');
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });

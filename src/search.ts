@@ -1,6 +1,6 @@
 import { AbstractInputSuggest, type App } from 'obsidian';
 import type { Suggestion } from 'tag-ontology';
-import { tPlural } from './i18n/index.ts';
+import { tPlural } from 'tag-ontology/view';
 
 // Type-ahead for the graph search box, using Obsidian's own suggestion popover.
 export class TagSuggest extends AbstractInputSuggest<Suggestion> {
