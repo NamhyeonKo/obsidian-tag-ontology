@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -308,7 +307,7 @@ npm update -g tag-ontology
 
 ## ライブラリと CLI
 
-スタンドアロンの [`tag-ontology` パッケージ](../../packages/tag-ontology/README.md)は、同じ辞書ルールを MIT ライセンスの ESM ライブラリおよび Node CLI として公開しています。保管庫のチェックとスキャン、タグ使用状況のレポート、タグ階層の表示、そしてコンテンツハッシュ検証を伴う辞書変更のプレビュー／適用を行います。Obsidian がインストールされている必要はありません。
+スタンドアロンの [`tag-ontology` パッケージ](https://github.com/NamhyeonKo/tag-ontology#readme)は、同じ辞書ルールを MIT ライセンスの ESM ライブラリおよび Node CLI として公開しています。保管庫のチェックとスキャン、タグ使用状況のレポート、タグ階層の表示、そしてコンテンツハッシュ検証を伴う辞書変更のプレビュー／適用を行います。Obsidian がインストールされている必要はありません。
 
 npm に [`tag-ontology`](https://www.npmjs.com/package/tag-ontology) として公開されています:
 
@@ -316,7 +315,7 @@ npm に [`tag-ontology`](https://www.npmjs.com/package/tag-ontology) として�
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-ライブラリの使用例は[パッケージガイド](../../packages/tag-ontology/README.md)を、コマンド・JSON フィールド・終了コード・パーサーの制限は [CLI 仕様](../cli.md)をご覧ください。プラグインとパッケージはそれぞれ独立したバージョンとリリースタグを持ちます。
+ライブラリの使用例は[パッケージガイド](https://github.com/NamhyeonKo/tag-ontology#readme)を、コマンド・JSON フィールド・終了コード・パーサーの制限は [CLI 仕様](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)をご覧ください。プラグインとパッケージはそれぞれ独立したバージョンとリリースタグを持ちます。
 
 ## 関連プロジェクト
 
@@ -334,10 +333,9 @@ Node.js **22.18 以降**が必要です。テストは Node 組み込みの型�
 
 ```sh
 npm ci
-npm run lint        # Obsidian レビュールール + パッケージリント検査
+npm run lint        # Obsidian レビュールール
 npm test            # ユニットテスト（保管庫不要）
-npm run build       # 型チェック + パッケージ dist + プラグイン main.js のビルド
-npm run check:package  # 実際の npm tarball の検証とインストール確認
+npm run build       # 型チェック + プラグイン main.js のビルド
 npm run deploy -- "/path/to/vault"   # main.js, manifest.json, styles.css を保管庫へコピー
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # 設定スキーマ、デフォルト値、サニタイズ
 └── i18n/              # 11 言語カタログ、実行時フォーマット、ライブ更新ヘルパー
 tests/              # node:test ユニットテスト（tests/integration はメンテナー専用）
-packages/tag-ontology/
-├── src/core/       # 純粋な辞書検証、階層、使用状況、編集ロジック
-├── src/vault/      # Node ファイルアクセスおよび Markdown/frontmatter リーダー
-├── src/cli/        # コマンドライン引数、JSON 出力、終了コード
-└── tests/          # パッケージのユニットテストおよび実プロセス CLI テスト
-docs/cli.md         # バージョン管理された CLI 仕様
 examples/           # タグ辞書を含むサンプル保管庫
 scripts/deploy.mjs  # ビルド成果物をローカル保管庫へコピー
-scripts/check-package.mjs  # パックされた npm パッケージの検証と実行テスト
 ```
 
 ## コントリビューション

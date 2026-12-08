@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -308,7 +307,7 @@ Fehlerberichte und Funktionswünsche sind unter [Issues](https://github.com/Namh
 
 ## Bibliothek und CLI
 
-Das eigenständige [`tag-ontology`-Paket](../../packages/tag-ontology/README.md) stellt dieselben Wörterbuch-Regeln als MIT-lizenzierte ESM-Bibliothek und Node-CLI bereit. Es prüft und scannt einen Vault, meldet die Tag-Nutzung, zeigt die Hierarchie eines Tags und erstellt eine Vorschau oder wendet Wörterbuch-Änderungen mit Inhalts-Hash-Prüfung an. Obsidian muss dafür nicht installiert sein.
+Das eigenständige [`tag-ontology`-Paket](https://github.com/NamhyeonKo/tag-ontology#readme) stellt dieselben Wörterbuch-Regeln als MIT-lizenzierte ESM-Bibliothek und Node-CLI bereit. Es prüft und scannt einen Vault, meldet die Tag-Nutzung, zeigt die Hierarchie eines Tags und erstellt eine Vorschau oder wendet Wörterbuch-Änderungen mit Inhalts-Hash-Prüfung an. Obsidian muss dafür nicht installiert sein.
 
 Es ist auf npm unter [`tag-ontology`](https://www.npmjs.com/package/tag-ontology) veröffentlicht:
 
@@ -316,7 +315,7 @@ Es ist auf npm unter [`tag-ontology`](https://www.npmjs.com/package/tag-ontology
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Siehe die [Paket-Dokumentation](../../packages/tag-ontology/README.md) für Bibliotheksbeispiele und den [CLI-Vertrag](../cli.md) für Befehle, JSON-Felder, Exit-Codes und Parser-Grenzen. Plugin und Paket besitzen unabhängige Versionen und Release-Tags.
+Siehe die [Paket-Dokumentation](https://github.com/NamhyeonKo/tag-ontology#readme) für Bibliotheksbeispiele und den [CLI-Vertrag](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) für Befehle, JSON-Felder, Exit-Codes und Parser-Grenzen. Plugin und Paket besitzen unabhängige Versionen und Release-Tags.
 
 ## Verwandte Projekte
 
@@ -334,10 +333,9 @@ Erfordert Node.js **22.18 oder neuer**. Die Tests führen TypeScript direkt mit 
 
 ```sh
 npm ci
-npm run lint        # Obsidian-Review-Regeln + Paket-Lint-Prüfung
+npm run lint        # Obsidian-Review-Regeln
 npm test            # Unit-Tests, kein Vault erforderlich
-npm run build       # Type-Check + Paket-dist + Plugin main.js
-npm run check:package  # Erzeugtes npm-Tarball prüfen und testweise installieren
+npm run build       # Type-Check + Plugin main.js
 npm run deploy -- "/path/to/vault"   # main.js, manifest.json, styles.css in den Vault kopieren
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # Einstellungsschema, Standardwerte und Bereinigung
 └── i18n/              # 11-Sprachen-Katalog, Laufzeitformatierung und Live-Aktualisierungshelfer
 tests/              # node:test-Unit-Tests (tests/integration ist nur für Maintainer)
-packages/tag-ontology/
-├── src/core/       # Reine Wörterbuch-Validierung, Hierarchie, Nutzung und Bearbeitungen
-├── src/vault/      # Node-Dateizugriff und Markdown-/Frontmatter-Reader
-├── src/cli/        # Befehlszeilenargumente, JSON-Ergebnisse und Exit-Codes
-└── tests/          # Paket-Unit-Tests und CLI-Tests mit echten Prozessen
-docs/cli.md         # Versionierter CLI-Vertrag
 examples/           # Beispiel-Vault mit einem Tag-Wörterbuch
 scripts/deploy.mjs  # Kopiert den Build in einen lokalen Vault
-scripts/check-package.mjs  # Prüft und testet das gepackte npm-Paket
 ```
 
 ## Mitwirken
