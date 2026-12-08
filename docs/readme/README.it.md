@@ -308,7 +308,7 @@ Segnalazioni di bug e richieste di funzionalità sono benvenute su [Issues](http
 
 ## Libreria e CLI
 
-Il [pacchetto autonomo `tag-ontology`](../../packages/tag-ontology/README.md) espone le stesse regole del dizionario come libreria ESM con licenza MIT e CLI Node. Verifica e analizza un vault, riporta l’uso dei tag, mostra la gerarchia di un tag e visualizza in anteprima/applica modifiche al dizionario con controllo dell’hash dei contenuti. Non richiede l’installazione di Obsidian.
+Il [pacchetto autonomo `tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) espone le stesse regole del dizionario come libreria ESM con licenza MIT e CLI Node. Verifica e analizza un vault, riporta l’uso dei tag, mostra la gerarchia di un tag e visualizza in anteprima/applica modifiche al dizionario con controllo dell’hash dei contenuti. Non richiede l’installazione di Obsidian.
 
 È pubblicato su npm come [`tag-ontology`](https://www.npmjs.com/package/tag-ontology):
 
@@ -316,7 +316,7 @@ Il [pacchetto autonomo `tag-ontology`](../../packages/tag-ontology/README.md) es
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Consulta la [guida del pacchetto](../../packages/tag-ontology/README.md) per esempi della libreria e il [contratto CLI](../cli.md) per comandi, campi JSON, codici di uscita e limiti del parser. Plugin e pacchetto hanno versioni e tag di rilascio indipendenti.
+Consulta la [guida del pacchetto](https://github.com/NamhyeonKo/tag-ontology#readme) per esempi della libreria e il [contratto CLI](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) per comandi, campi JSON, codici di uscita e limiti del parser. Plugin e pacchetto hanno versioni e tag di rilascio indipendenti.
 
 ## Progetti correlati
 
@@ -334,10 +334,9 @@ Richiede Node.js **22.18 o successivo**. I test eseguono TypeScript direttamente
 
 ```sh
 npm ci
-npm run lint        # regole di revisione Obsidian + lint del pacchetto controllato
+npm run lint        # regole di revisione Obsidian
 npm test            # unit test, nessun vault necessario
-npm run build       # type-check + dist del pacchetto + main.js del plugin
-npm run check:package  # ispeziona e installa il tarball npm effettivo
+npm run build       # type-check + main.js del plugin
 npm run deploy -- "/path/to/vault"   # copia main.js, manifest.json, styles.css nel vault
 ```
 
@@ -374,15 +373,8 @@ src/
 ├── settings.ts        # Schema delle impostazioni, valori predefiniti e sanificazione
 └── i18n/              # Catalogo in 11 lingue, formattazione a runtime e helper di aggiornamento immediato
 tests/              # Unit test con node:test (tests/integration è solo per il maintainer)
-packages/tag-ontology/
-├── src/core/       # Validazione pura del dizionario, gerarchia, utilizzo e modifiche
-├── src/vault/      # Accesso ai file in Node e lettori Markdown/frontmatter
-├── src/cli/        # Argomenti da riga di comando, risultati JSON e codici di uscita
-└── tests/          # Unit test del pacchetto e test CLI su processo reale
-docs/cli.md         # Contratto CLI versionato
 examples/           # Vault di esempio con un dizionario di tag
 scripts/deploy.mjs  # Copia la build in un vault locale
-scripts/check-package.mjs  # Ispeziona ed esercita il pacchetto npm impacchettato
 ```
 
 ## Contribuire

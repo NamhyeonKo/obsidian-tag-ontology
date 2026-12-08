@@ -308,7 +308,7 @@ npm update -g tag-ontology
 
 ## 라이브러리와 CLI
 
-독립형 [`tag-ontology` 패키지](../../packages/tag-ontology/README.md)는 동일한 사전 규칙을 MIT 라이선스 ESM 라이브러리와 Node CLI로 제공합니다. vault를 검사·스캔하고, 태그 사용 현황을 보고하고, 태그 계층을 출력하며, 콘텐츠 해시 검증을 거쳐 사전 변경 사항을 미리 보고 적용합니다. Obsidian이 설치되어 있지 않아도 됩니다.
+독립형 [`tag-ontology` 패키지](https://github.com/NamhyeonKo/tag-ontology#readme)는 동일한 사전 규칙을 MIT 라이선스 ESM 라이브러리와 Node CLI로 제공합니다. vault를 검사·스캔하고, 태그 사용 현황을 보고하고, 태그 계층을 출력하며, 콘텐츠 해시 검증을 거쳐 사전 변경 사항을 미리 보고 적용합니다. Obsidian이 설치되어 있지 않아도 됩니다.
 
 npm에 [`tag-ontology`](https://www.npmjs.com/package/tag-ontology)로 배포되어 있습니다:
 
@@ -316,7 +316,7 @@ npm에 [`tag-ontology`](https://www.npmjs.com/package/tag-ontology)로 배포되
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-라이브러리 사용 예시는 [패키지 가이드](../../packages/tag-ontology/README.md)를, 명령어·JSON 필드·종료 코드·파서 제한은 [CLI 명세](../cli.md)를 참고하세요. 플러그인과 패키지는 버전과 릴리스 태그가 독립적으로 관리됩니다.
+라이브러리 사용 예시는 [패키지 가이드](https://github.com/NamhyeonKo/tag-ontology#readme)를, 명령어·JSON 필드·종료 코드·파서 제한은 [CLI 명세](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)를 참고하세요. 플러그인과 패키지는 버전과 릴리스 태그가 독립적으로 관리됩니다.
 
 ## 관련 프로젝트
 
@@ -334,10 +334,9 @@ Node.js **22.18 이상**이 필요합니다. 테스트는 Node의 내장 타입 
 
 ```sh
 npm ci
-npm run lint        # Obsidian 리뷰 규칙 + 패키지 린트 검사
+npm run lint        # Obsidian 리뷰 규칙
 npm test            # 단위 테스트 (vault 불필요)
-npm run build       # 타입 검사 + 패키지 dist + 플러그인 main.js 빌드
-npm run check:package  # 실제 npm tarball 검사 및 설치 테스트
+npm run build       # 타입 검사 + 플러그인 main.js 빌드
 npm run deploy -- "/path/to/vault"   # main.js, manifest.json, styles.css를 vault에 복사
 ```
 
@@ -374,15 +373,8 @@ src/
 ├── settings.ts        # 설정 스키마, 기본값 및 정제(sanitization)
 └── i18n/              # 11개 로케일 카탈로그, 런타임 포맷팅 및 실시간 갱신 도우미
 tests/              # node:test 단위 테스트 (tests/integration은 관리자 전용)
-packages/tag-ontology/
-├── src/core/       # 순수 사전 검증, 계층, 사용 현황 및 편집 로직
-├── src/vault/      # Node 파일 접근 및 Markdown/frontmatter 리더
-├── src/cli/        # 명령줄 인자, JSON 결과 및 종료 코드
-└── tests/          # 패키지 단위 및 실제 프로세스 CLI 테스트
-docs/cli.md         # 버전 관리되는 CLI 명세
 examples/           # 태그 사전이 포함된 샘플 vault
 scripts/deploy.mjs  # 빌드 결과물을 로컬 vault로 복사
-scripts/check-package.mjs  # 패킹된 npm 패키지 검사 및 실행 테스트
 ```
 
 ## 기여하기

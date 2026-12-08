@@ -308,7 +308,7 @@ npm update -g tag-ontology
 
 ## 函式庫與 CLI
 
-獨立套件 [`tag-ontology`](../../packages/tag-ontology/README.md) 以 MIT 授權提供相同的字典規則，包含 ESM 函式庫與 Node CLI 工具。它可檢查與掃描保管庫、回報標籤使用情形、顯示標籤階層，並在內容雜湊檢查下預覽或套用字典變更，過程中完全不需安裝 Obsidian。
+獨立套件 [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) 以 MIT 授權提供相同的字典規則，包含 ESM 函式庫與 Node CLI 工具。它可檢查與掃描保管庫、回報標籤使用情形、顯示標籤階層，並在內容雜湊檢查下預覽或套用字典變更，過程中完全不需安裝 Obsidian。
 
 該套件已發布於 npm，名稱為 [`tag-ontology`](https://www.npmjs.com/package/tag-ontology)：
 
@@ -316,7 +316,7 @@ npm update -g tag-ontology
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-函式庫用法範例請參閱[套件指南](../../packages/tag-ontology/README.md)，完整指令、JSON 欄位、結束代碼與剖析器限制請參閱 [CLI 契約文件](../cli.md)。外掛本體與 npm 套件擁有各自獨立的版本號與發布標籤。
+函式庫用法範例請參閱[套件指南](https://github.com/NamhyeonKo/tag-ontology#readme)，完整指令、JSON 欄位、結束代碼與剖析器限制請參閱 [CLI 契約文件](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)。外掛本體與 npm 套件擁有各自獨立的版本號與發布標籤。
 
 ## 相關專案
 
@@ -334,10 +334,9 @@ npx tag-ontology check --root /path/to/vault --json
 
 ```sh
 npm ci
-npm run lint        # Obsidian 審查規則 + 套件檢查 lint
+npm run lint        # Obsidian 審查規則
 npm test            # 單元測試，無需保管庫
-npm run build       # 型別檢查 + 套件 dist + 外掛 main.js 建置
-npm run check:package  # 檢查並試裝實際打包的 npm tarball
+npm run build       # 型別檢查 + 外掛 main.js 建置
 npm run deploy -- "/path/to/vault"   # 將 main.js、manifest.json、styles.css 複製到保管庫
 ```
 
@@ -374,15 +373,8 @@ src/
 ├── settings.ts        # 設定架構、預設值與清理驗證
 └── i18n/              # 11 語系字詞目錄、執行期格式化與即時介面更新輔助函式
 tests/              # node:test 單元測試（tests/integration 僅供維護者使用）
-packages/tag-ontology/
-├── src/core/       # 純字典驗證、階層計算、使用統計與編輯操作
-├── src/vault/      # Node 檔案存取與 Markdown / frontmatter 讀取器
-├── src/cli/        # 命令列參數、JSON 輸出結果與結束代碼
-└── tests/          # 套件單元測試與真實行程 CLI 測試
-docs/cli.md         # 版本化 CLI 契約文件
 examples/           # 附帶標籤字典的範例保管庫
 scripts/deploy.mjs  # 將建置產物複製至本地保管庫
-scripts/check-package.mjs  # 檢查並測試打包後的 npm 壓縮檔
 ```
 
 ## 參與貢獻

@@ -308,7 +308,7 @@ Los informes de errores y solicitudes de funciones son bienvenidos en [Issues](h
 
 ## Biblioteca y CLI
 
-El paquete independiente [`tag-ontology`](../../packages/tag-ontology/README.md) expone las mismas reglas del diccionario como una biblioteca ESM bajo licencia MIT y una CLI de Node. Comprueba y analiza una bóveda, informa sobre el uso de etiquetas, muestra la jerarquía de una etiqueta y previsualiza o aplica cambios en el diccionario con verificación por hash de contenido. No requiere tener Obsidian instalado.
+El paquete independiente [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) expone las mismas reglas del diccionario como una biblioteca ESM bajo licencia MIT y una CLI de Node. Comprueba y analiza una bóveda, informa sobre el uso de etiquetas, muestra la jerarquía de una etiqueta y previsualiza o aplica cambios en el diccionario con verificación por hash de contenido. No requiere tener Obsidian instalado.
 
 Está publicado en npm como [`tag-ontology`](https://www.npmjs.com/package/tag-ontology):
 
@@ -316,7 +316,7 @@ Está publicado en npm como [`tag-ontology`](https://www.npmjs.com/package/tag-o
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Consulta la [guía del paquete](../../packages/tag-ontology/README.md) para ver ejemplos de la biblioteca y el [contrato de la CLI](../cli.md) para comandos, campos JSON, códigos de salida y límites del analizador. El plugin y el paquete tienen versiones y etiquetas de lanzamiento independientes.
+Consulta la [guía del paquete](https://github.com/NamhyeonKo/tag-ontology#readme) para ver ejemplos de la biblioteca y el [contrato de la CLI](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) para comandos, campos JSON, códigos de salida y límites del analizador. El plugin y el paquete tienen versiones y etiquetas de lanzamiento independientes.
 
 ## Proyectos relacionados
 
@@ -334,10 +334,9 @@ Requiere Node.js **22.18 o posterior**. Las pruebas ejecutan TypeScript directam
 
 ```sh
 npm ci
-npm run lint        # reglas de revisión de Obsidian + lint del paquete verificado
+npm run lint        # reglas de revisión de Obsidian
 npm test            # pruebas unitarias, no requiere bóveda
-npm run build       # comprobación de tipos + dist del paquete + main.js del plugin
-npm run check:package  # inspecciona e instala el tarball real de npm
+npm run build       # comprobación de tipos + main.js del plugin
 npm run deploy -- "/path/to/vault"   # copia main.js, manifest.json, styles.css en la bóveda
 ```
 
@@ -374,15 +373,8 @@ src/
 ├── settings.ts        # Esquema de ajustes, valores predeterminados y saneamiento
 └── i18n/              # Catálogo de 11 idiomas, formateo en tiempo de ejecución y actualización en vivo
 tests/              # Pruebas unitarias con node:test (tests/integration es solo para el mantenedor)
-packages/tag-ontology/
-├── src/core/       # Validación pura del diccionario, jerarquía, uso y ediciones
-├── src/vault/      # Acceso a archivos en Node y lectores de Markdown/frontmatter
-├── src/cli/        # Argumentos de línea de comandos, resultados JSON y códigos de salida
-└── tests/          # Pruebas unitarias del paquete y de CLI en proceso real
-docs/cli.md         # Contrato versionado de la CLI
 examples/           # Bóveda de ejemplo con un diccionario de etiquetas
 scripts/deploy.mjs  # Copia la compilación en una bóveda local
-scripts/check-package.mjs  # Inspecciona y ejercita el paquete npm empaquetado
 ```
 
 ## Contribuir

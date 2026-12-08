@@ -2,10 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Ontology, validate, type Usage } from 'tag-ontology';
-import { json } from '../../packages/tag-ontology/tests/cli-helper.ts';
+
+// Runs the installed tag-ontology CLI as a real process, the way the TOW skills do.
+const cliMain = fileURLToPath(new URL('cli/main.js', import.meta.resolve('tag-ontology')));
+function json(args: string[], cwd: string) {
+  const run = spawnSync(process.execPath, [cliMain, ...args, '--json'], { cwd, encoding: 'utf8' });
+  return { code: run.status, stdout: run.stdout, stderr: run.stderr, doc: JSON.parse(run.stdout) as Record<string, unknown> };
+}
 
 test('real vault counts agree with the existing Python CLI for root, middle and leaf', () => {
   assert.ok(process.env.OBSIDIAN_VAULT_PATH, 'Set OBSIDIAN_VAULT_PATH to the vault directory.');

@@ -308,7 +308,7 @@ Les signalements de bugs et suggestions de fonctionnalités sont les bienvenus d
 
 ## Bibliothèque et CLI
 
-Le paquet autonome [`tag-ontology`](../../packages/tag-ontology/README.md) expose les mêmes règles de dictionnaire sous la forme d’une bibliothèque ESM sous licence MIT et d’une CLI Node. Il vérifie et analyse un coffre, rapporte l’utilisation des étiquettes, affiche la hiérarchie d’une étiquette et prévisualise ou applique les modifications du dictionnaire avec vérification par empreinte de contenu. Il n’est pas nécessaire qu’Obsidian soit installé.
+Le paquet autonome [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) expose les mêmes règles de dictionnaire sous la forme d’une bibliothèque ESM sous licence MIT et d’une CLI Node. Il vérifie et analyse un coffre, rapporte l’utilisation des étiquettes, affiche la hiérarchie d’une étiquette et prévisualise ou applique les modifications du dictionnaire avec vérification par empreinte de contenu. Il n’est pas nécessaire qu’Obsidian soit installé.
 
 Il est publié sur npm sous le nom [`tag-ontology`](https://www.npmjs.com/package/tag-ontology) :
 
@@ -316,7 +316,7 @@ Il est publié sur npm sous le nom [`tag-ontology`](https://www.npmjs.com/packag
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Consultez le [guide du paquet](../../packages/tag-ontology/README.md) pour des exemples de la bibliothèque et le [contrat CLI](../cli.md) pour les commandes, champs JSON, codes de sortie et limites de l’analyseur. Le module Obsidian et le paquet ont des versions et tags de publication indépendants.
+Consultez le [guide du paquet](https://github.com/NamhyeonKo/tag-ontology#readme) pour des exemples de la bibliothèque et le [contrat CLI](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) pour les commandes, champs JSON, codes de sortie et limites de l’analyseur. Le module Obsidian et le paquet ont des versions et tags de publication indépendants.
 
 ## Projets associés
 
@@ -334,10 +334,9 @@ Nécessite Node.js **22.18 ou ultérieur**. Les tests exécutent TypeScript dire
 
 ```sh
 npm ci
-npm run lint        # règles de revue Obsidian + lint du paquet vérifié
+npm run lint        # règles de revue Obsidian
 npm test            # tests unitaires, aucun coffre requis
-npm run build       # vérification de types + dist du paquet + main.js du module
-npm run check:package  # inspecte et installe l’archive tarball npm réelle
+npm run build       # vérification de types + main.js du module
 npm run deploy -- "/path/to/vault"   # copie main.js, manifest.json, styles.css dans le coffre
 ```
 
@@ -374,15 +373,8 @@ src/
 ├── settings.ts        # Schéma des paramètres, valeurs par défaut et assainissement
 └── i18n/              # Catalogue en 11 langues, formatage à l’exécution et actualisation en direct
 tests/              # Tests unitaires node:test (tests/integration est réservé au mainteneur)
-packages/tag-ontology/
-├── src/core/       # Validation pure du dictionnaire, hiérarchie, utilisation et modifications
-├── src/vault/      # Accès aux fichiers Node et lecteurs Markdown/frontmatter
-├── src/cli/        # Arguments de ligne de commande, résultats JSON et codes de sortie
-└── tests/          # Tests unitaires du paquet et tests CLI en processus réel
-docs/cli.md         # Contrat CLI versionné
 examples/           # Coffre d’exemple avec un dictionnaire d’étiquettes
 scripts/deploy.mjs  # Copie le build dans un coffre local
-scripts/check-package.mjs  # Inspecte et teste le paquet npm empaqueté
 ```
 
 ## Contribuer
