@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import type { Suggestion } from 'tag-ontology';
-import * as i18n from '../src/i18n/index.ts';
+import * as view from 'tag-ontology/view';
 
 class Div {
   children: { text: string; cls: string }[] = [];
@@ -25,7 +25,7 @@ async function setup() {
   const code = await transform(readFileSync(new URL('../src/search.ts', import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
   const module = new SourceTextModule(code.code, { context });
   await module.link(specifier => {
-    const exports = specifier === './i18n/index.ts' ? { ...i18n } : { AbstractInputSuggest };
+    const exports = specifier === 'tag-ontology/view' ? { ...view } : { AbstractInputSuggest };
     return new SyntheticModule(Object.keys(exports), function () {
       for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
     }, { context });
@@ -69,11 +69,11 @@ test('suggestions with a note count show it under the tag', async () => {
 
 test('suggestions localize note count when locale changes', async () => {
   const t = await setup(), el = new Div();
-  i18n.setLocale('ko');
+  view.setLocale('ko');
   try {
     t.suggest.renderSuggestion({ tag: 'book', notes: 3 }, el);
     assert.deepEqual(el.children[1], { text: '노트 3개', cls: 'tag-ontology-suggestion-alias' });
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });

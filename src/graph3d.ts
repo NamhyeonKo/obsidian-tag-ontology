@@ -1,18 +1,14 @@
 import { renderDepthLegend } from './legend.ts';
 import { Component, ItemView, TFile, setIcon, setTooltip, type WorkspaceLeaf } from 'obsidian';
+import { applySearchFilter, arrowAt, buildLayer, cameraDepth, cssColorToHex, edgeKey, fitView, focusIds, fogRange, labelBounds, labelScale, linkTone, removeOrphans, springBack, t, tPlural, type EdgeKind, type NativeData, type Point3D, type StringMessageKey } from 'tag-ontology/view';
 import { graphModeBar } from './graph-modes.ts';
 import type { ForceGraph3DInstance } from '3d-force-graph';
 import type SpriteText from 'three-spritetext';
 import type { BufferGeometry, Color, ConeGeometry, CylinderGeometry, Fog, InstancedMesh, LineBasicMaterial, LineDashedMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera, SphereGeometry, Texture, Vector3 } from 'three';
 import type TagOntologyPlugin from './main.ts';
-import { buildLayer, edgeKey, focusIds, linkTone, type EdgeKind, type NativeData } from './layer.ts';
 import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
-import { DEFAULT_SETTINGS, cssColorToHex } from './settings.ts';
-import { arrowAt, cameraDepth, fitView, fogRange, labelBounds, labelScale, springBack, type Point } from './geometry3d.ts';
-import { applySearchFilter, removeOrphans } from './filter3d.ts';
+import { DEFAULT_SETTINGS } from './settings.ts';
 import { Controls3D, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
-import { t, tPlural } from './i18n/index.ts';
-import type { StringMessageKey } from './i18n/locales/en.ts';
 
 export const VIEW_3D = 'tag-ontology-3d';
 
@@ -107,7 +103,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   // The hovered node, and what stays bright: around the hovered node, or what Focus keeps bright around the selected tag.
   private hover?: Node3D; private center?: string; private lit?: Set<string>;
   // Without drag tension, where each grabbed node came from and active return springs.
-  private homes = new Map<Node3D, Point>(); private springs = new Map<Node3D, { from: Point; start: number }>();
+  private homes = new Map<Node3D, Point3D>(); private springs = new Map<Node3D, { from: Point3D; start: number }>();
   // Nodes are drawn in two instanced meshes (lit opaque and faded transparent), while each node keeps an invisible pick sphere
   // for 3d-force-graph pointer events. Links use either thin LineSegments or thick instanced cylinders plus arrows.
   private litDots?: InstancedMesh<SphereGeometry, MeshLambertMaterial>; private fadedDots?: InstancedMesh<SphereGeometry, MeshLambertMaterial>;
@@ -697,7 +693,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
 
   // With drag tension on, drop ALPHA_MIN while dragging so alphaTarget(0.3) can wake settled layouts, and restore it on the post-drag tick.
   // With tension off: on every drag move the library asks the layout to warm up, so stopping steps moves only the grabbed node.
-  private grab(item: Node3D, translate: Point) {
+  private grab(item: Node3D, translate: Point3D) {
     if (this.owner.settings.dragTension3d) {
       if (!this.dragging) { this.dragging = true; this.restoreAlphaMin = true; this.graph?.d3AlphaMin(0); }
       return;
@@ -743,7 +739,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     if (!this.moved) { this.moved = true; this.syncRecenter(); }
     const camera = graph.camera() as PerspectiveCamera, { center, distance } = fitView(points, camera.fov, camera.aspect);
     // Keep the current viewing direction while framing the graph at the viewport center.
-    const target = (graph.controls() as { target: Point }).target, from = camera.position;
+    const target = (graph.controls() as { target: Point3D }).target, from = camera.position;
     const dx = from.x - target.x, dy = from.y - target.y, dz = from.z - target.z, length = Math.hypot(dx, dy, dz) || 1;
     graph.cameraPosition({ x: center.x + dx / length * distance, y: center.y + dy / length * distance, z: center.z + dz / length * distance }, center, 600);
   }
