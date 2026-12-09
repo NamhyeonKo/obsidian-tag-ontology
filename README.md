@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -308,7 +307,7 @@ Bug reports and feature requests are welcome in [Issues](https://github.com/Namh
 
 ## Library and CLI
 
-The standalone [`tag-ontology` package](packages/tag-ontology/README.md) exposes the same dictionary rules as an MIT-licensed ESM library and a Node CLI. It checks and scans a vault, reports tag usage, shows a tag's hierarchy and previews/applies dictionary changes with a content-hash check. Obsidian does not need to be installed.
+The standalone [`tag-ontology` package](https://github.com/NamhyeonKo/tag-ontology#readme) exposes the same dictionary rules as an MIT-licensed ESM library and a Node CLI. It checks and scans a vault, reports tag usage, shows a tag's hierarchy and previews/applies dictionary changes with a content-hash check. Obsidian does not need to be installed.
 
 It is published on npm as [`tag-ontology`](https://www.npmjs.com/package/tag-ontology):
 
@@ -316,7 +315,7 @@ It is published on npm as [`tag-ontology`](https://www.npmjs.com/package/tag-ont
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-See the [package guide](packages/tag-ontology/README.md) for library examples and the [CLI contract](docs/cli.md) for commands, JSON fields, exit codes and parser limits. The plugin and package have independent versions and release tags.
+See the [package guide](https://github.com/NamhyeonKo/tag-ontology#readme) for library examples and the [CLI contract](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) for commands, JSON fields, exit codes and parser limits. The plugin and package have independent versions and release tags.
 
 ## Related projects
 
@@ -334,10 +333,9 @@ Requires Node.js **22.18 or later**. The tests run TypeScript directly with Node
 
 ```sh
 npm ci
-npm run lint        # Obsidian review rules + checked package lint
+npm run lint        # Obsidian review rules
 npm test            # unit tests, no vault needed
-npm run build       # type-check + package dist + plugin main.js
-npm run check:package  # inspect and install the actual npm tarball
+npm run build       # type-check + plugin main.js
 npm run deploy -- "/path/to/vault"   # copy main.js, manifest.json, styles.css into the vault
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # Settings schema, defaults and sanitization
 └── i18n/              # 11-locale catalog, runtime formatting and live refresh helpers
 tests/              # node:test unit tests (tests/integration is maintainer-only)
-packages/tag-ontology/
-├── src/core/       # Pure dictionary validation, hierarchy, usage and edits
-├── src/vault/      # Node file access and Markdown/frontmatter readers
-├── src/cli/        # Command-line arguments, JSON results and exit codes
-└── tests/          # Package unit and real-process CLI tests
-docs/cli.md         # Versioned CLI contract
 examples/           # Sample vault with a tag dictionary
 scripts/deploy.mjs  # Copies the build into a local vault
-scripts/check-package.mjs  # Inspects and exercises the packed npm package
 ```
 
 ## Contributing

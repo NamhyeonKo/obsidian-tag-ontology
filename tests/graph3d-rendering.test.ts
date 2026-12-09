@@ -5,11 +5,8 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import * as THREE from 'three';
 import { Ontology } from 'tag-ontology';
-import * as layer from '../src/layer.ts';
+import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
-import * as geometry from '../src/geometry3d.ts';
-import * as filter3d from '../src/filter3d.ts';
-import * as i18n from '../src/i18n/index.ts';
 
 interface Node { id: string; x: number; y: number; z: number; radius: number }
 interface Renderer {
@@ -32,9 +29,10 @@ async function setup(owner: object = {}) {
       : specifier === './legend.ts' ? { renderDepthLegend() {} }
       : specifier === './graph-modes.ts' ? { graphModeBar() {} }
       : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
-      : specifier === './filter3d.ts' ? { ...filter3d }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
-      : specifier === './settings.ts' ? { ...settings } : specifier === './geometry3d.ts' ? { ...geometry } : specifier === './i18n/index.ts' ? { ...i18n } : { ...layer };
+      : specifier === './settings.ts' ? { ...settings }
+      : specifier === 'tag-ontology/view' ? { ...view }
+      : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [name, value] of Object.entries(exports)) this.setExport(name, value); }, { context });
   });
   await module.evaluate();
@@ -188,7 +186,7 @@ async function openCanvas(opts: {
   await controlsModule.link(specifier => {
     const exports = specifier === 'obsidian' ? obsidianExports
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './i18n/index.ts' ? { ...i18n }
+      : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
   });
@@ -198,9 +196,10 @@ async function openCanvas(opts: {
       : specifier === './legend.ts' ? { renderDepthLegend() {} }
       : specifier === './graph-modes.ts' ? { graphModeBar() { return () => {}; } }
       : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
-      : specifier === './filter3d.ts' ? { ...filter3d }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
-      : specifier === './settings.ts' ? { ...settings } : specifier === './geometry3d.ts' ? { ...geometry } : specifier === './i18n/index.ts' ? { ...i18n } : { ...layer };
+      : specifier === './settings.ts' ? { ...settings }
+      : specifier === 'tag-ontology/view' ? { ...view }
+      : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
   });
   await module.evaluate();
@@ -688,7 +687,7 @@ test('3D control panel localizes labels and preserves open/collapsed state acros
     assert.equal(firstSection.hasClass('is-collapsed'), true);
 
     assert.equal(root.all().find(el => el.classes.has('tag-ontology-status'))!.text, '1 / 1 tags · 0 notes · 1 root');
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     (canvas as unknown as { refreshLocale(): void }).refreshLocale();
     assert.equal(panel.hasClass('is-close'), false, 'open panel stays open across locale switches');
     const sections = panel.all().filter(el => el.classes.has('graph-control-section'));
@@ -712,11 +711,11 @@ test('3D control panel localizes labels and preserves open/collapsed state acros
       native: { ...owner.native, link(v: { refreshLocale?(): void }) { linked.add(v); }, unlink(v: { refreshLocale?(): void }) { linked.delete(v); } },
     };
     const hidden = await openCanvas({ owner: baseOwner, fakeGraph, visible: false });
-    i18n.setLocale('en');
+    view.setLocale('en');
     (hidden.canvas as unknown as { refreshLocale(): void }).refreshLocale();
     assert.equal(hidden.root.all().find(el => el.classes.has('tag-ontology-status'))!.text, 'Loading the graph…');
     assert.ok(hidden.root.all().some(el => el.attrs['aria-label'] === 'Notes: shown'));
-    i18n.setLocale('ko');
+    view.setLocale('ko');
     (hidden.canvas as unknown as { refreshLocale(): void }).refreshLocale();
     assert.equal(hidden.root.all().find(el => el.classes.has('tag-ontology-status'))!.text, '그래프 불러오는 중…');
     assert.ok(hidden.root.all().some(el => el.attrs['aria-label'] === '노트: 표시됨'));
@@ -734,7 +733,7 @@ test('3D control panel localizes labels and preserves open/collapsed state acros
       console.error = origError;
     }
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
 });
 

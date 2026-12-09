@@ -3,13 +3,10 @@ import { Component, ItemView, Menu, TFile, setIcon, setTooltip, type WorkspaceLe
 import { graphModeBar } from './graph-modes.ts';
 import type { CollectionReturnValue, Core, EventObject, NodeSingular, StylesheetJson } from 'cytoscape';
 import type { Ontology } from 'tag-ontology';
+import { TAKE_OUT, canvasEdges, cardHeight, cardImage, cssColorToHex, facetColors, groupPaths, grouped, placeAside, placeColumn, pruneCanvas, relativeTime, searchAround, t, tPlural, type Box, type Card, type CardTheme, type OnCanvas, type Point, type Size } from 'tag-ontology/view';
 import type TagOntologyPlugin from './main.ts';
 import type { ExplorerPanel, LinkedGraph } from './native.ts';
 import { TagSuggest } from './search.ts';
-import { cssColorToHex } from './settings.ts';
-import { cardHeight, cardImage, type Card, type CardTheme } from './explorer-card.ts';
-import { TAKE_OUT, canvasEdges, facetColors, groupPaths, grouped, placeAside, placeColumn, pruneCanvas, relativeTime, searchAround, type Box, type OnCanvas, type Point, type Size } from './explorer-layout.ts';
-import { t, tPlural } from './i18n/index.ts';
 
 export const VIEW_EXPLORER = 'tag-ontology-explorer';
 

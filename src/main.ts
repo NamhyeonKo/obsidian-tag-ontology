@@ -1,16 +1,12 @@
 import { ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, getAllTags, getLanguage, moment, requireApiVersion, type App, type ColorComponent, type DropdownComponent, type SettingDefinitionItem, type TextComponent, type WorkspaceLeaf } from 'obsidian';
-import { AUTOMATIC_DICTIONARIES, DEFAULT_SETTINGS, TOW_FOLDER_DICTIONARY, cssColorToHex, sanitizeSettings, isValidDictionaryPath, isHiddenPath, type Settings } from './settings.ts';
-import { hierarchyColor, samePalette } from './colors.ts';
-import { PaletteValidationError, choosePalette as paletteChoice, deletePalette as deletedPalette, editPalette, fillPaletteSelect, paletteSelection, resizePalette as resizedPalette, savePalette as namedPalette } from './palettes.ts';
+import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings.ts';
+import { fillPaletteSelect } from './palettes.ts';
 import { NativeGraphs, PANEL_VIEW } from './native.ts';
 import { Ontology, apply, conflicts, isIncludedNote, serialize, usage, type Change, type Note, type RawDictionary, type Usage } from 'tag-ontology';
-import { vaultData } from './vault-data.ts';
+import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type NativeData } from 'tag-ontology/view';
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
-import type { NativeData } from './layer.ts';
-import { getLocale, resolveLocale, setLocale, t, tPlural } from './i18n/index.ts';
-import { LOCALE_LABELS } from './i18n/types.ts';
 
 export type { Settings } from './settings.ts';
 

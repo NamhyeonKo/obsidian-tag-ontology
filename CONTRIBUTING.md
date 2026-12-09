@@ -15,7 +15,13 @@ Please read through this guide to get started. By participating in this project,
 
 ## Development Setup
 
-The repository is organized as an npm workspace containing the Obsidian plugin and the standalone `tag-ontology` library/CLI under `packages/tag-ontology/`.
+This repository holds the Obsidian plugin only. The dictionary rules come from the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) npm package, pinned to an exact version in `package.json`. Changes to the rules, the library, the CLI or the shared graph, layout, color, settings and translation code (`tag-ontology/view`) belong in that repository.
+
+To try an unreleased `tag-ontology` change in the plugin, build that checkout and link it, then run `npm ci` again to return to the pinned version:
+
+```sh
+npm link ../tag-ontology
+```
 
 ### Requirements
 - **Node.js**: `22.18.0` or later (uses native TypeScript type-stripping for tests).
@@ -30,7 +36,7 @@ cd obsidian-tag-ontology
 # 2. Install dependencies
 npm ci
 
-# 3. Build both plugin and package
+# 3. Build the plugin
 npm run build
 
 # 4. Deploy build into the sample vault
@@ -85,8 +91,6 @@ npm test
 # Verify build succeeds
 npm run build
 
-# For changes to packages/tag-ontology, run the package verification:
-npm run check:package
 ```
 
 - `npm run lint` must report `0 errors`.

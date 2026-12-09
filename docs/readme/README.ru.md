@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -308,7 +307,7 @@ npm update -g tag-ontology
 
 ## Библиотека и CLI
 
-Отдельный [пакет `tag-ontology`](../../packages/tag-ontology/README.md) предоставляет те же правила словаря в виде ESM-библиотеки под лицензией MIT и CLI для Node. Он проверяет и сканирует хранилище, формирует отчёты об использовании тегов, показывает иерархию тега, а также предпросматривает и применяет изменения словаря с проверкой хэша содержимого. Установленный Obsidian не требуется.
+Отдельный [пакет `tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) предоставляет те же правила словаря в виде ESM-библиотеки под лицензией MIT и CLI для Node. Он проверяет и сканирует хранилище, формирует отчёты об использовании тегов, показывает иерархию тега, а также предпросматривает и применяет изменения словаря с проверкой хэша содержимого. Установленный Obsidian не требуется.
 
 Пакет опубликован в npm как [`tag-ontology`](https://www.npmjs.com/package/tag-ontology):
 
@@ -316,7 +315,7 @@ npm update -g tag-ontology
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Примеры использования библиотеки см. в [руководстве по пакету](../../packages/tag-ontology/README.md), а описание команд, полей JSON, кодов выхода и ограничений парсера — в [спецификации CLI](../cli.md). У плагина и пакета независимые версии и теги релизов.
+Примеры использования библиотеки см. в [руководстве по пакету](https://github.com/NamhyeonKo/tag-ontology#readme), а описание команд, полей JSON, кодов выхода и ограничений парсера — в [спецификации CLI](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md). У плагина и пакета независимые версии и теги релизов.
 
 ## Связанные проекты
 
@@ -334,10 +333,9 @@ npx tag-ontology check --root /path/to/vault --json
 
 ```sh
 npm ci
-npm run lint        # правила проверки Obsidian + проверка кода пакета
+npm run lint        # правила проверки Obsidian
 npm test            # модульные тесты, хранилище не требуется
-npm run build       # проверка типов + сборка пакета dist + main.js плагина
-npm run check:package  # инспекция и тестовая установка собранного npm-архива
+npm run build       # проверка типов + main.js плагина
 npm run deploy -- "/path/to/vault"   # копирование main.js, manifest.json, styles.css в хранилище
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # Схема настроек, значения по умолчанию и санитизация
 └── i18n/              # Каталог из 11 локалей, форматирование во время выполнения и мгновенное обновление интерфейса
 tests/              # Модульные тесты на node:test (tests/integration — только для мейнтейнера)
-packages/tag-ontology/
-├── src/core/       # Чистая валидация словаря, иерархия, статистика использования и правки
-├── src/vault/      # Файловый доступ Node и парсеры Markdown/frontmatter
-├── src/cli/        # Аргументы командной строки, JSON-результаты и коды выхода
-└── tests/          # Модульные тесты пакета и тесты CLI в реальном процессе
-docs/cli.md         # Версионированный контракт CLI
 examples/           # Пример хранилища со словарём тегов
 scripts/deploy.mjs  # Копирует сборку в локальное хранилище
-scripts/check-package.mjs  # Проверяет и тестирует упакованный npm-пакет
 ```
 
 ## Участие в разработке

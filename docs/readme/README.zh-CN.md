@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -308,7 +307,7 @@ npm update -g tag-ontology
 
 ## 独立库与 CLI
 
-独立的 [`tag-ontology` 软件包](../../packages/tag-ontology/README.md)以 MIT 协议开源了同等规则的 ESM 库与 Node CLI 工具。它可以检查并扫描保管库、统计标签使用情况、展示标签层级，并在执行内容哈希校验的前提下预览或应用字典变更，且无需安装 Obsidian。
+独立的 [`tag-ontology` 软件包](https://github.com/NamhyeonKo/tag-ontology#readme)以 MIT 协议开源了同等规则的 ESM 库与 Node CLI 工具。它可以检查并扫描保管库、统计标签使用情况、展示标签层级，并在执行内容哈希校验的前提下预览或应用字典变更，且无需安装 Obsidian。
 
 该工具已在 npm 上以 [`tag-ontology`](https://www.npmjs.com/package/tag-ontology) 发布：
 
@@ -316,7 +315,7 @@ npm update -g tag-ontology
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-有关库调用示例请参阅[软件包指南](../../packages/tag-ontology/README.md)，有关子命令、JSON 输出字段、退出码及解析器限制请参阅 [CLI 契约文档](../cli.md)。插件本体与 npm 软件包各自拥有独立的版本号与发布标签。
+有关库调用示例请参阅[软件包指南](https://github.com/NamhyeonKo/tag-ontology#readme)，有关子命令、JSON 输出字段、退出码及解析器限制请参阅 [CLI 契约文档](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)。插件本体与 npm 软件包各自拥有独立的版本号与发布标签。
 
 ## 相关项目
 
@@ -334,10 +333,9 @@ npx tag-ontology check --root /path/to/vault --json
 
 ```sh
 npm ci
-npm run lint        # Obsidian 审核规范检查 + 软件包 lint
+npm run lint        # Obsidian 审核规范检查
 npm test            # 单元测试，无需准备保管库
-npm run build       # 类型检查 + 软件包 dist 构建 + 插件 main.js 构建
-npm run check:package  # 检查并试装实际打包的 npm tarball
+npm run build       # 类型检查 + 插件 main.js 构建
 npm run deploy -- "/path/to/vault"   # 将 main.js、manifest.json、styles.css 复制到保管库
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # 设置数据结构、默认值与清洗校验
 └── i18n/              # 11 种语言包目录、运行时格式化与实时界面刷新辅助函数
 tests/              # node:test 单元测试（tests/integration 仅供维护者使用）
-packages/tag-ontology/
-├── src/core/       # 纯字典校验、层级计算、使用统计与编辑操作
-├── src/vault/      # Node 文件访问与 Markdown / frontmatter 读取器
-├── src/cli/        # 命令行参数解析、JSON 输出结果与退出码
-└── tests/          # 软件包单元测试与真实进程 CLI 测试
-docs/cli.md         # 版本化的 CLI 契约文档
 examples/           # 带有标签字典的示例保管库
 scripts/deploy.mjs  # 将构建产物复制到本地保管库
-scripts/check-package.mjs  # 检查并测试打包后的 npm 压缩包
 ```
 
 ## 参与贡献

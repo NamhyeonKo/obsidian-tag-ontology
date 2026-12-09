@@ -1,8 +1,8 @@
 import type { App } from 'obsidian';
 import type { Suggestion } from 'tag-ontology';
+import { t } from 'tag-ontology/view';
 import { TagSuggest } from './search.ts';
 import type { Core } from 'cytoscape';
-import { t } from './i18n/index.ts';
 
 export interface MindMapNode {
   id: string; tag?: string; name: string; x: number; y: number; color?: string;

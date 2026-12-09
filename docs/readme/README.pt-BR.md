@@ -3,7 +3,6 @@
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![npm](https://img.shields.io/npm/v/tag-ontology?logo=npm)](https://www.npmjs.com/package/tag-ontology)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 
@@ -308,7 +307,7 @@ Relatos de bugs e pedidos de recursos são bem-vindos em [Issues](https://github
 
 ## Biblioteca e CLI
 
-O pacote independente [`tag-ontology`](../../packages/tag-ontology/README.md) expõe as mesmas regras do dicionário como uma biblioteca ESM licenciada sob MIT e uma CLI Node. Ele verifica e analisa um cofre, relata o uso das tags, mostra a hierarquia de uma tag e pré-visualiza/aplica alterações no dicionário com verificação de hash de conteúdo. Não é necessário ter o Obsidian instalado.
+O pacote independente [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology#readme) expõe as mesmas regras do dicionário como uma biblioteca ESM licenciada sob MIT e uma CLI Node. Ele verifica e analisa um cofre, relata o uso das tags, mostra a hierarquia de uma tag e pré-visualiza/aplica alterações no dicionário com verificação de hash de conteúdo. Não é necessário ter o Obsidian instalado.
 
 Ele está publicado no npm como [`tag-ontology`](https://www.npmjs.com/package/tag-ontology):
 
@@ -316,7 +315,7 @@ Ele está publicado no npm como [`tag-ontology`](https://www.npmjs.com/package/t
 npx tag-ontology check --root /path/to/vault --json
 ```
 
-Consulte o [guia do pacote](../../packages/tag-ontology/README.md) para exemplos da biblioteca e o [contrato da CLI](../cli.md) para comandos, campos JSON, códigos de saída e limites do parser. O plugin e o pacote têm versões e tags de lançamento independentes.
+Consulte o [guia do pacote](https://github.com/NamhyeonKo/tag-ontology#readme) para exemplos da biblioteca e o [contrato da CLI](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) para comandos, campos JSON, códigos de saída e limites do parser. O plugin e o pacote têm versões e tags de lançamento independentes.
 
 ## Projetos relacionados
 
@@ -334,10 +333,9 @@ Requer Node.js **22.18 ou superior**. Os testes executam TypeScript diretamente 
 
 ```sh
 npm ci
-npm run lint        # Regras de revisão do Obsidian + lint do pacote verificado
+npm run lint        # Regras de revisão do Obsidian
 npm test            # testes unitários, sem necessidade de cofre
-npm run build       # verificação de tipos + dist do pacote + main.js do plugin
-npm run check:package  # inspeciona e instala o tarball npm gerado
+npm run build       # verificação de tipos + main.js do plugin
 npm run deploy -- "/path/to/vault"   # copia main.js, manifest.json e styles.css para o cofre
 ```
 
@@ -374,15 +372,8 @@ src/
 ├── settings.ts        # Esquema de configurações, padrões e sanitização
 └── i18n/              # Catálogo em 11 idiomas, formatação em tempo de execução e atualização ao vivo
 tests/              # testes unitários node:test (tests/integration é exclusivo para o mantenedor)
-packages/tag-ontology/
-├── src/core/       # Validação pura de dicionário, hierarquia, uso e edições
-├── src/vault/      # Acesso a arquivos no Node e leitores de Markdown/frontmatter
-├── src/cli/        # Argumentos de linha de comando, resultados JSON e códigos de saída
-└── tests/          # Testes unitários do pacote e testes de CLI em processo real
-docs/cli.md         # Contrato versionado da CLI
 examples/           # Cofre de exemplo com um dicionário de tags
 scripts/deploy.mjs  # Copia o build para um cofre local
-scripts/check-package.mjs  # Inspeciona e exercita o pacote npm empacotado
 ```
 
 ## Contribuindo

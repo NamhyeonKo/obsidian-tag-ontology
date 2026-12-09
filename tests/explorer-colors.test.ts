@@ -5,12 +5,9 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
-import * as card from '../src/explorer-card.ts';
-import * as layout from '../src/explorer-layout.ts';
-import * as i18n from '../src/i18n/index.ts';
-import { hierarchyColor, PALETTE } from '../src/colors.ts';
+import * as view from 'tag-ontology/view';
 
-async function loadExplorer(over: { card?: Partial<typeof card>; layout?: Partial<typeof layout>; cytoscape?: (opts: object) => object; loadCytoscape?: () => Promise<(opts: object) => object>; onMenu?: (items: { title: string; action: () => void }[]) => void } = {}) {
+async function loadExplorer(over: { card?: Pick<typeof view, 'cardImage'>; layout?: Pick<typeof view, 'facetColors'>; cytoscape?: (opts: object) => object; loadCytoscape?: () => Promise<(opts: object) => object>; onMenu?: (items: { title: string; action: () => void }[]) => void } = {}) {
   const code = await transform(readFileSync(new URL('../src/explorer.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm', target: 'es2022' });
   const context = createContext({
     createEl: () => ({ getContext: () => ({ fillRect() {}, measureText: () => ({ width: 20 }) }) }),
@@ -53,9 +50,7 @@ async function loadExplorer(over: { card?: Partial<typeof card>; layout?: Partia
     }
       : specifier === './graph-modes.ts' ? { graphModeBar() { return () => {}; } }
       : specifier === './legend.ts' ? { renderDepthLegend() {} } : specifier === './settings.ts' ? { ...settings }
-      : specifier === './explorer-card.ts' ? { ...card, ...over.card }
-      : specifier === './explorer-layout.ts' ? { ...layout, ...over.layout }
-      : specifier === './i18n/index.ts' ? { ...i18n }
+      : specifier === 'tag-ontology/view' ? { ...view, ...over.card, ...over.layout }
       : { TagSuggest: class {} };
     return new SyntheticModule(Object.keys(exports), function () { for (const [key, value] of Object.entries(exports)) this.setExport(key, value); }, { context });
   });
@@ -64,10 +59,10 @@ async function loadExplorer(over: { card?: Partial<typeof card>; layout?: Partia
     ExplorerCanvas: new(root: object, owner: object, leaf: object) => {
       cy?: object;
       open(): Promise<void>; focusOn(tag: string): void; fit(): void; paint(): void; onunload(): void;
-      tagCard(tag: string): card.Card;
+      tagCard(tag: string): view.Card;
       chip(parent: object, text: string, tag: string): void;
-      size(c: card.Card): layout.Size;
-      addNode(id: string, c: card.Card, data: Record<string, unknown>, position: layout.Point): unknown;
+      size(c: view.Card): view.Size;
+      addNode(id: string, c: view.Card, data: Record<string, unknown>, position: view.Point): unknown;
       draw(operation: string): void;
       readTheme(): void; style(): unknown; changed(): void; refreshLocale(): void;
     };
@@ -78,22 +73,22 @@ test('explorer uses the chosen color mode, with facet colors only in Obsidian de
   const { View } = await loadExplorer();
   const model = new Ontology({ root: { description: '', broader: [], facet: 'language' } }, []);
   const owner = { model, settings: { ...settings.DEFAULT_SETTINGS }, tagColor(tag: string) {
-    return this.settings.hierarchyColors ? hierarchyColor(model, tag, this.settings.hierarchyPalette)! : '#123456';
+    return this.settings.hierarchyColors ? view.hierarchyColor(model, tag, this.settings.hierarchyPalette)! : '#123456';
   } };
-  const view = new View({}, owner, {});
+  const canvas = new View({}, owner, {});
   const chipColor = () => {
     const css: Record<string, string> = {};
-    view.chip({ createEl: () => ({ setCssProps: (props: Record<string, string>) => Object.assign(css, props), addEventListener() {} }) }, '#root', 'root');
+    canvas.chip({ createEl: () => ({ setCssProps: (props: Record<string, string>) => Object.assign(css, props), addEventListener() {} }) }, '#root', 'root');
     return css['--tag-ontology-tags'];
   };
   assert.equal(chipColor(), undefined, 'default mode inherits the graph tag color');
-  assert.equal(view.tagCard('root').color, '#4ea1ff');
+  assert.equal(canvas.tagCard('root').color, '#4ea1ff');
   owner.settings.customColors = true;
   assert.equal(chipColor(), '#123456');
-  assert.equal(view.tagCard('root').color, '#123456');
+  assert.equal(canvas.tagCard('root').color, '#123456');
   owner.settings.hierarchyColors = true;
-  assert.equal(view.tagCard('root').color, PALETTE[0]);
-  assert.equal(chipColor(), PALETTE[0]);
+  assert.equal(canvas.tagCard('root').color, view.PALETTE[0]);
+  assert.equal(chipColor(), view.PALETTE[0]);
   owner.settings.customColors = false;
   assert.equal(chipColor(), undefined, 'switching back does not retain a custom color');
 });
@@ -101,8 +96,8 @@ test('explorer uses the chosen color mode, with facet colors only in Obsidian de
 test('explorer caches facet colors per model and computes card height without building SVG', async () => {
   let facetCalls = 0, imageCalls = 0;
   const { View } = await loadExplorer({
-    layout: { facetColors: facets => { facetCalls++; return layout.facetColors(facets); } },
-    card: { cardImage: (c, theme, measure) => { imageCalls++; return card.cardImage(c, theme, measure); } },
+    layout: { facetColors: facets => { facetCalls++; return view.facetColors(facets); } },
+    card: { cardImage: (c, theme, measure) => { imageCalls++; return view.cardImage(c, theme, measure); } },
   });
   const first = new Ontology({ root: { description: '', broader: [], facet: 'a' }, leaf: { description: '', broader: ['root'], facet: 'b' } }, []);
   const owner = { model: first, settings: { ...settings.DEFAULT_SETTINGS, customColors: true }, tagColor: () => '#123456' };
@@ -111,33 +106,33 @@ test('explorer caches facet colors per model and computes card height without bu
   assert.equal(facetCalls, 0, 'custom colors skip facet color indexing');
 
   owner.settings.customColors = false;
-  const view = new View({}, owner, {});
-  const rootCard = view.tagCard('root');
-  view.tagCard('leaf');
+  const canvas = new View({}, owner, {});
+  const rootCard = canvas.tagCard('root');
+  canvas.tagCard('leaf');
   assert.equal(facetCalls, 1, 'facet colors are indexed once per ontology model');
 
   owner.model = new Ontology({ root: { description: '', broader: [], facet: 'c' } }, []);
-  view.tagCard('root');
+  canvas.tagCard('root');
   assert.equal(facetCalls, 2, 'replacing the model invalidates cached facet colors');
 
-  const size = view.size(rootCard);
+  const size = canvas.size(rootCard);
   assert.equal(size.w, 230); assert.equal(size.h, 120);
   assert.equal(imageCalls, 0, 'size() reads cardHeight without generating SVG');
 
   let added = 0;
-  view.cy = { add: () => { added++; return {}; } };
-  view.addNode('tag:root', rootCard, { type: 'tag', tag: 'root' }, { x: 0, y: 0 });
+  canvas.cy = { add: () => { added++; return {}; } };
+  canvas.addNode('tag:root', rootCard, { type: 'tag', tag: 'root' }, { x: 0, y: 0 });
   assert.equal(added, 1);
   assert.equal(imageCalls, 1, 'addNode() generates SVG once');
 
   let restyled = 0;
-  view.cy = {
+  canvas.cy = {
     nodes: (sel?: string) => sel ? [] : { forEach() {} },
     edges: () => ({ filter: () => ({ remove() {} }) }),
     style: () => { restyled++; },
   };
-  view.readTheme = () => {};
-  view.draw('settings');
+  canvas.readTheme = () => {};
+  canvas.draw('settings');
   assert.equal(restyled, 1, 'explorer redraws colors when settings change');
 });
 
@@ -228,8 +223,8 @@ test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas',
     app: { workspace: { on: () => () => {} }, vault: { on: () => () => {}, getAbstractFileByPath: () => null }, metadataCache: { on: () => () => {} } },
   };
   const { View } = await loadExplorer({ cytoscape: () => fakeCy });
-  const root = new El(), view = new View(root, owner, {});
-  await view.open();
+  const root = new El(), canvas = new View(root, owner, {});
+  await canvas.open();
   const recenter = root.all().find(el => el.classes.has('tag-ontology-recenter'))!;
   const recenterBtn = root.all().find(el => el.attrs['aria-label'] === 'Center on selected tag')!;
   const fitBtn = root.all().find(el => el.attrs['aria-label'] === 'Fit')!;
@@ -240,10 +235,10 @@ test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas',
   assert.equal(recenter.hidden, true, 'hidden before any tag card is on canvas');
 
   owner.native.selectedTag = 'a';
-  view.paint();
+  canvas.paint();
   assert.equal(recenter.hidden, true, 'stays hidden while selected tag has no card on canvas');
 
-  view.focusOn('a');
+  canvas.focusOn('a');
   assert.equal(recenter.hidden, true, 'adding and centering hides recenter');
 
   emitPan();
@@ -255,7 +250,7 @@ test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas',
   fitBtn.events.get('click')![0]();
   assert.equal(recenter.hidden, false, 'Fit marks viewport moved and shows recenter');
 
-  view.focusOn('b');
+  canvas.focusOn('b');
   emitTap('b');
   assert.equal(recenter.hidden, true, 'tapping an already-centered tag keeps recenter hidden');
 
@@ -269,19 +264,19 @@ test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas',
   assert.equal(recenter.hidden, false, 'zooming shows recenter');
 
   const before = animates;
-  view.fit();
+  canvas.fit();
   assert.equal(animates, before + 1, 'public fit() frames populated Explorer canvas');
 
   clearBtn.events.get('click')![0]();
   assert.equal(recenter.hidden, true, 'Clear canvas removes cards and hides recenter');
-  view.fit();
+  canvas.fit();
   assert.equal(animates, before + 1, 'fit() skips empty Explorer canvas');
 
   try {
-    view.focusOn('a');
+    canvas.focusOn('a');
     const cardBefore = fakeCy.getElementById('tag:a').data('img');
-    i18n.setLocale('ko');
-    (view as unknown as { refreshLocale(): void }).refreshLocale();
+    view.setLocale('ko');
+    (canvas as unknown as { refreshLocale(): void }).refreshLocale();
     assert.notEqual(fakeCy.getElementById('tag:a').data('img'), cardBefore, 'refreshLocale redraws mounted cards');
     assert.equal(recenterBtn.attrs['aria-label'], '선택한 태그로 가운데 이동');
     assert.equal(fitBtn.attrs['aria-label'], '화면에 맞추기');
@@ -290,11 +285,11 @@ test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas',
     assert.ok(start.all().some(el => el.text === '어디서 시작할까요?'));
     const status = root.all().find(el => el.classes.has('tag-ontology-status')) as unknown as { textContent: string };
     assert.equal(status.textContent, '태그 1개 · 노트 1개 · 그룹 0개');
-    assert.deepEqual(JSON.parse(JSON.stringify(view.tagCard('a').rows)), [['직접 연결 노트', '0'], ['하위 태그 포함', '0'], ['하위 태그', '0']]);
+    assert.deepEqual(JSON.parse(JSON.stringify(canvas.tagCard('a').rows)), [['직접 연결 노트', '0'], ['하위 태그 포함', '0'], ['하위 태그', '0']]);
   } finally {
-    i18n.setLocale('en');
+    view.setLocale('en');
   }
-  view.onunload();
+  canvas.onunload();
 });
 
 test('explorer links early before cytoscape loads and localizes note/group cards, relative times, and context menus on refreshLocale', async () => {
@@ -393,24 +388,24 @@ test('explorer links early before cytoscape loads and localizes note/group cards
       metadataCache: { on: () => () => {} },
     },
   };
-  const root = new El(), view = new View(root, owner, {});
-  const opening = view.open();
+  const root = new El(), canvas = new View(root, owner, {});
+  const opening = canvas.open();
   await Promise.resolve();
   try {
     // Linked synchronously before dynamic cytoscape import resolves; early refreshLocale still translates start screen + buttons.
-    assert.equal(linked.has(view), true);
-    i18n.setLocale('ko');
-    view.refreshLocale();
+    assert.equal(linked.has(canvas), true);
+    view.setLocale('ko');
+    canvas.refreshLocale();
     assert.ok(root.all().some(el => el.attrs['aria-label'] === '화면에 맞추기'));
     assert.ok(root.all().some(el => el.text === '어디서 시작할까요?'));
 
-    i18n.setLocale('en');
-    view.refreshLocale();
+    view.setLocale('en');
+    canvas.refreshLocale();
     resolveCy(() => fakeCy);
     await opening;
 
-    view.focusOn('a');
-    view.focusOn('b');
+    canvas.focusOn('a');
+    canvas.focusOn('b');
     const cxt = (selector: string, id: string) => handlers.find(h => h.event === 'cxttap' && h.selector === selector)!.fn({ target: wrap(id) });
     cxt('node[type="tag"]', 'tag:a');
     menus.at(-1)!.find(item => item.title === 'Show notes (1)')!.action();
@@ -422,8 +417,8 @@ test('explorer links early before cytoscape loads and localizes note/group cards
     assert.match(noteSvgBefore, /Modified/);
     assert.match(groupSvgBefore, /16 notes/);
 
-    i18n.setLocale('ko');
-    view.refreshLocale();
+    view.setLocale('ko');
+    canvas.refreshLocale();
 
     const noteSvgAfter = decodeURIComponent(String(fakeCy.getElementById('note:notes/alpha.md').data('img')));
     const groupSvgAfter = decodeURIComponent(String(fakeCy.getElementById('group:b').data('img')));
@@ -442,8 +437,8 @@ test('explorer links early before cytoscape loads and localizes note/group cards
     cxt('node[type="group"]', 'group:b');
     assert.deepEqual(JSON.parse(JSON.stringify(menus.at(-1)!.map(i => i.title))), ['최신 10개 꺼내기', '캔버스에서 제거']);
   } finally {
-    i18n.setLocale('en');
-    view.onunload();
+    view.setLocale('en');
+    canvas.onunload();
   }
 });
 
