@@ -1,6 +1,6 @@
 {
   "name": "obsidian-tag-ontology",
-  "version": "0.14.6",
+  "version": "0.14.7",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -24,7 +24,7 @@
   "dependencies": {
     "3d-force-graph": "1.80.1",
     "cytoscape": "3.34.4",
-    "tag-ontology": "0.4.0-next.1",
+    "tag-ontology": "0.4.0",
     "three": "0.186.1",
     "three-spritetext": "1.10.0"
   }
