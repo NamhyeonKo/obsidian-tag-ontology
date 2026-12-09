@@ -988,6 +988,9 @@ export class NativeGraphs {
         : [...model.entries.keys()];
       const homeKey = JSON.stringify([
         error ?? '',
+        model.entries.size === 0,
+        model.entries.size === 0 ? this.owner.dictionaryPath : '',
+        model.entries.size === 0 ? model.unregistered.size : 0,
         model.roots,
         hierarchyKey,
         settings.customColors,
@@ -1029,6 +1032,20 @@ export class NativeGraphs {
   }
 
   private home(panel: HTMLElement, model: Ontology) {
+    if (model.entries.size === 0) {
+      panel.createEl('h4', { text: t('sidebar.startTitle') });
+      panel.createEl('p', { text: t('sidebar.startBody', { path: this.owner.dictionaryPath }) });
+      const buttons = panel.createDiv('tag-ontology-group-buttons');
+      const add = buttons.createEl('button', { text: t('sidebar.addFirstTag'), cls: 'mod-cta' });
+      add.disabled = this.owner.error !== undefined;
+      add.addEventListener('click', () => this.leave(() => this.startNew()));
+      const count = model.unregistered.size;
+      if (count > 0) {
+        buttons.createEl('button', { text: t('sidebar.reviewFound', { count }) })
+          .addEventListener('click', () => this.checkDictionary());
+      }
+      panel.createEl('hr');
+    }
     panel.createEl('h4', { text: t('sidebar.rootTags', { count: model.roots.length }) });
     this.tagLinks(panel, model.roots);
     panel.createEl('hr');
