@@ -1,8 +1,8 @@
 import { Setting, debounce, setIcon, setTooltip, type Debouncer } from 'obsidian';
-import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, t, type Forces, type StringMessageKey } from 'tag-ontology/view';
+import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, focusFlagsFromMode, t, type FocusMode, type Forces, type StringMessageKey, type TagSizeBasis, type TagSizeMode } from 'tag-ontology/view';
 import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 
-export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'reset';
+export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'tagSizing' | 'focus' | 'reset';
 export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;
 type SectionKey = 'filters' | 'display' | 'forces';
 type FilterToggleKey = 'attachments' | 'existingOnly' | 'orphans';
@@ -82,6 +82,13 @@ export class Controls3D {
       this.owner.settings.display3d = { ...DEFAULT_SETTINGS.display3d };
       this.owner.settings.perspectiveLabels = DEFAULT_SETTINGS.perspectiveLabels;
       this.owner.settings.labelSize = DEFAULT_SETTINGS.labelSize;
+      this.owner.settings.tagSizeMode = DEFAULT_SETTINGS.tagSizeMode;
+      this.owner.settings.tagSizeBasis = DEFAULT_SETTINGS.tagSizeBasis;
+      this.owner.settings.noteLinkSize = DEFAULT_SETTINGS.noteLinkSize;
+      this.owner.settings.focusMode = DEFAULT_SETTINGS.focusMode;
+      this.owner.settings.focus = DEFAULT_SETTINGS.focus;
+      this.owner.settings.focusDescendants = DEFAULT_SETTINGS.focusDescendants;
+      this.owner.settings.focusNotes = DEFAULT_SETTINGS.focusNotes;
     }
     if (section === 'forces' || section === 'all') {
       this.owner.settings.forces3d = { ...DEFAULT_SETTINGS.forces3d };
@@ -162,6 +169,22 @@ export class Controls3D {
       row.settingEl.addClass('mod-slider');
     };
 
+    const addDropdown = (
+      parent: HTMLElement,
+      nameKey: StringMessageKey,
+      tooltipKey: StringMessageKey,
+      options: Record<string, string>,
+      get: () => string,
+      set: (value: string) => void,
+    ) => {
+      const row = new Setting(parent).setName(t(nameKey)).addDropdown(c => {
+        for (const [key, label] of Object.entries(options)) c.addOption(key, label);
+        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
+        this.syncs.push(() => { c.setValue(get()); });
+      });
+      setTooltip(row.nameEl, t(tooltipKey));
+    };
+
     const addReset = (parent: HTMLElement, action: () => void) => {
       const row = new Setting(parent).addButton(btn => btn.setButtonText(t('common.restoreDefaults')).onClick(action));
       row.settingEl.addClass('tag-ontology-3d-reset');
@@ -238,6 +261,69 @@ export class Controls3D {
         this.owner.settings.labelSize = value;
         this.callbacks.onDisplay('labels');
         this.debouncedSave();
+      },
+    );
+    addDropdown(
+      display,
+      'settings.graph.tagSizeMode.name',
+      'settings.graph.tagSizeMode.desc',
+      {
+        visible: t('settings.graph.tagSizeMode.visible'),
+        cumulative: t('settings.graph.tagSizeMode.cumulative'),
+        expanded: t('settings.graph.tagSizeMode.expanded'),
+      } satisfies Record<TagSizeMode, string>,
+      () => this.owner.settings.tagSizeMode,
+      value => {
+        this.owner.settings.tagSizeMode = value as TagSizeMode;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    addDropdown(
+      display,
+      'settings.graph.tagSizeBasis.name',
+      'settings.graph.tagSizeBasis.desc',
+      {
+        tag: t('settings.graph.tagSizeBasis.tag'),
+        link: t('settings.graph.tagSizeBasis.link'),
+        'tag+link': t('settings.graph.tagSizeBasis.tagLink'),
+      } satisfies Record<TagSizeBasis, string>,
+      () => this.owner.settings.tagSizeBasis,
+      value => {
+        this.owner.settings.tagSizeBasis = value as TagSizeBasis;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    addToggle(
+      display,
+      'settings.graph.noteLinkSize.name',
+      'settings.graph.noteLinkSize.desc',
+      () => this.owner.settings.noteLinkSize,
+      value => {
+        this.owner.settings.noteLinkSize = value;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    addDropdown(
+      display,
+      'settings.focus.mode.name',
+      'settings.focus.mode.desc',
+      {
+        off: t('settings.focus.mode.off'),
+        neighbors: t('settings.focus.mode.neighbors'),
+        'direct+notes': t('settings.focus.mode.directNotes'),
+        branch: t('settings.focus.mode.branch'),
+        'branch+direct-notes': t('settings.focus.mode.branchDirectNotes'),
+        'branch+notes': t('settings.focus.mode.branchNotes'),
+      } satisfies Record<FocusMode, string>,
+      () => this.owner.settings.focusMode,
+      value => {
+        const mode = value as FocusMode;
+        Object.assign(this.owner.settings, { focusMode: mode, ...focusFlagsFromMode(mode) });
+        this.callbacks.onDisplay('focus');
+        this.saveNow();
       },
     );
     addReset(display, () => this.resetDefaults('display'));

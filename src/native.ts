@@ -9,7 +9,7 @@ import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
 import { TagSuggest } from './search.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
-import { TAKE_OUT, buildLayer, edgeKey, focusIds, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
+import { TAKE_OUT, buildLayer, computeTagWeights, edgeKey, focusIdsForMode, getLocale, groupNonCanonical, groupRedundant, isDefaultTagSizing, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
 
 interface Texture { constructor: { from(canvas: HTMLCanvasElement): Texture }; destroy(): void }
 interface NativeLink {
@@ -26,7 +26,7 @@ interface NativeRenderer {
   getHighlightNode: () => unknown;
   worker: { postMessage: (message: Record<string, unknown>) => void };
   workerResults: unknown;
-  nodes: { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; render?: () => void; getSize?: () => number }[];
+  nodes: { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; weight?: number; render?: () => void; getSize?: () => number }[];
   links: NativeLink[];
 }
 type RendererNode = NativeRenderer['nodes'][number];
@@ -45,8 +45,9 @@ interface Session {
   // The layered data last sent to the renderer, with the colors it gave each node.
   data?: NativeData;
   kinds: Map<string, EdgeKind>;
-  links: Map<NativeLink, { render: () => void; texture?: Texture }>;
+  links: Map<NativeLink, { render: () => void; texture?: Texture; typed: boolean }>;
   nodeRenders: Map<RendererNode, () => void>;
+  baseWeights: Map<RendererNode, number | undefined>;
   texture?: Texture; layout?: string;
   pendingRender?: boolean; pendingRecolor?: boolean;
   staticPositions?: { key: string; positions: Map<string, { x: number; y: number }> };
@@ -218,7 +219,7 @@ export class NativeGraphs {
       const status = overlay.createDiv('tag-ontology-status'); status.setAttribute('role', 'status');
       const session: Session = {
         leaf, view, renderer: r, active: true, original: r.setData, wrapped: () => {}, choice: this.owner.settings.layout, mindmapExpanded: [], viewports: new Map(),
-        click: r.onNodeClick, hovered: r.getHighlightNode, overlay, status, legend, recenter, kinds: new Map(), links: new Map(), nodeRenders: new Map(), toggles: {}, labels: [], mode: '2d', syncModes: () => {}, canvases: new Map(), stopFit: () => {}, stopInput: () => {}, press: () => {}, double: () => {}, repin: () => {}, grab: () => {}, home: new Map(), pressCount: 0,
+        click: r.onNodeClick, hovered: r.getHighlightNode, overlay, status, legend, recenter, kinds: new Map(), links: new Map(), nodeRenders: new Map(), baseWeights: new Map(), toggles: {}, labels: [], mode: '2d', syncModes: () => {}, canvases: new Map(), stopFit: () => {}, stopInput: () => {}, press: () => {}, double: () => {}, repin: () => {}, grab: () => {}, home: new Map(), pressCount: 0,
       };
       session.stopFit = () => {
         if (session.fitFrame !== undefined) window.cancelAnimationFrame(session.fitFrame);
@@ -475,6 +476,24 @@ export class NativeGraphs {
     }
   }
 
+  // Redraw open 2D sessions when a 3D control changes shared sizing settings.
+  redraw2d(operation = 'settings') {
+    for (const session of this.sessions.values()) this.render(session, operation);
+  }
+
+  // Fast-path Focus update for open 2D sessions when only focusMode changes.
+  repaint2d() {
+    for (const session of this.sessions.values()) this.paint(session);
+  }
+
+  // Fast-path node weight update for open 2D sessions when only sizing settings change.
+  reweight2d() {
+    for (const session of this.sessions.values()) {
+      if (session.choice === 'mindmap') continue;
+      if (this.applyWeights(session) && session.mode === '2d') session.renderer.changed();
+    }
+  }
+
   // Forward a 3D settings panel change to every other open 3D view.
   sync3d(source: LinkedGraph, change: Sync3dChange) {
     for (const view of this.linked) {
@@ -654,8 +673,10 @@ export class NativeGraphs {
     };
     let result: unknown;
     try { result = session.original.call(r, layer.data); } finally { worker.postMessage = post; }
+    session.baseWeights.clear();
+    const weighted = this.applyWeights(session);
     this.paint(session);
-    if (restyled && settings.layout !== 'mindmap') r.changed();
+    if ((restyled || weighted) && settings.layout !== 'mindmap') r.changed();
     this.styleLinks(session);
     this.styleNodes(session);
     // Native updates (metadata changes, file opens) re-enter here; refitting on them would discard the user's zoom.
@@ -706,13 +727,48 @@ export class NativeGraphs {
     return result;
   }
 
+  private applyWeights(session: Session): boolean {
+    const model = this.owner.model, settings = this.settingsFor(session);
+    if (!model || !session.active || !session.base || !session.data || !session.resolved) return false;
+    if (settings.layout === 'mindmap') return false;
+    const r = session.renderer;
+    const current = new Set(r.nodes);
+    for (const node of session.baseWeights.keys()) if (!current.has(node)) session.baseWeights.delete(node);
+    const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
+      ? undefined
+      : computeTagWeights({
+          model,
+          base: session.base,
+          layered: session.data,
+          resolved: session.resolved,
+          expanded: new Set(settings.expanded),
+          mode: settings.tagSizeMode,
+          basis: settings.tagSizeBasis,
+        });
+    const uniformNotes = !settings.noteLinkSize;
+    let weighted = false;
+    for (const node of r.nodes) {
+      if (!session.baseWeights.has(node)) session.baseWeights.set(node, node.weight);
+      const baseWeight = session.baseWeights.get(node);
+      const isTag = session.data.nodes[node.id]?.type === 'tag';
+      const nextWeight = isTag
+        ? (weights ? (weights.get(node.id) ?? baseWeight) : baseWeight)
+        : (uniformNotes ? 0 : baseWeight);
+      if (node.weight !== nextWeight) {
+        node.weight = nextWeight;
+        weighted = true;
+      }
+    }
+    return weighted;
+  }
+
   private styleLinks(session: Session) {
     const r = session.renderer, current = new Set(r.links);
     for (const link of session.links.keys()) if (!current.has(link)) session.links.delete(link);
     for (const link of r.links) {
-      const key = edgeKey(link.source.id, link.target.id), saved = session.links.get(link);
+      const key = edgeKey(link.source.id, link.target.id), hasKind = session.kinds.has(key), saved = session.links.get(link);
       // Ordinary note links need no per-frame wrapper while Focus is inactive.
-      if (!session.focusIds && !session.kinds.has(key)) {
+      if (!session.focusIds && !hasKind) {
         if (saved) {
           link.render = saved.render;
           if (link.line && saved.texture) link.line.texture = saved.texture;
@@ -720,9 +776,26 @@ export class NativeGraphs {
         }
         continue;
       }
-      if (saved) continue;
-      const original = { render: link.render, texture: link.line?.texture };
+      if (saved) {
+        if (saved.typed === hasKind) continue;
+        link.render = saved.render;
+        if (link.line && saved.texture) link.line.texture = saved.texture;
+        session.links.delete(link);
+      }
+      const original: { render: () => void; texture?: Texture; typed: boolean } = { render: link.render, texture: link.line?.texture, typed: hasKind };
       session.links.set(link, original);
+      if (!hasKind) {
+        link.render = () => {
+          const ids = session.focusIds, center = session.focusNode;
+          const inFocus = !!ids && ids.has(link.source.id) && ids.has(link.target.id);
+          session.drawing = !ids ? undefined
+            : !inFocus ? FADED
+            : center && (link.source.id === center.id || link.target.id === center.id) ? center
+            : link.source;
+          try { original.render.call(link); } finally { session.drawing = undefined; }
+        };
+        continue;
+      }
       // A link keeps its endpoints, so build the key once instead of on every frame.
       link.render = () => {
         if (!original.texture && link.line) original.texture = link.line.texture;
@@ -741,8 +814,11 @@ export class NativeGraphs {
         // them took a fifth of each frame in a fully expanded vault.
         const arrows = r.fShowArrow, ids = session.focusIds, center = session.focusNode;
         r.fShowArrow = kind === 'broader' ? r.scale > 0.35 : kind === 'related' ? false : arrows;
-        session.drawing = !ids ? undefined : center && (link.source.id === center.id || link.target.id === center.id) ? center
-          : ids.has(link.source.id) && ids.has(link.target.id) ? null : FADED;
+        const inFocus = !!ids && ids.has(link.source.id) && ids.has(link.target.id);
+        session.drawing = !ids ? undefined
+          : !inFocus ? FADED
+          : center && (link.source.id === center.id || link.target.id === center.id) ? center
+          : link.source;
         try { original.render.call(link); } finally { r.fShowArrow = arrows; session.drawing = undefined; }
       };
     }
@@ -954,8 +1030,9 @@ export class NativeGraphs {
   private paint(session: Session) {
     const settings = this.owner.settings, model = this.owner.model, tag = this.selected, resolved = session.resolved, data = session.data;
     // A selected tag collapsed out of sight has nothing to keep bright, so nothing fades.
-    const bright = settings.focus && model && tag && resolved?.visible.has(tag) && data
-      ? focusIds(data, resolved, model, tag, { descendants: settings.focusDescendants, notes: settings.focusNotes }) : undefined;
+    const bright = model && tag && resolved?.visible.has(tag) && data
+      ? focusIdsForMode({ model, base: session.base, layered: data, resolved, tag, mode: settings.focusMode })
+      : undefined;
     if (session.choice === 'mindmap') session.mindmap?.paint(tag ? resolved?.idOf.get(tag) : undefined, bright);
     const center = bright ? session.renderer.nodes.find(node => node.id === resolved!.idOf.get(tag!)) : undefined;
     if (!sameSet(bright, session.focusIds) || center !== session.focusNode) { session.focusIds = bright; session.focusNode = center; this.styleLinks(session); this.styleNodes(session); if (session.choice !== 'mindmap') session.renderer.changed(); }
@@ -1561,6 +1638,7 @@ export class NativeGraphs {
     if (s.renderer.onNodeClick === s.ownClick) s.renderer.onNodeClick = s.click;
     if (s.renderer.getHighlightNode === s.ownHighlight) s.renderer.getHighlightNode = s.hovered;
     for (const [node, render] of s.nodeRenders) node.render = render;
+    s.baseWeights.clear();
     for (const [link, original] of s.links) {
       link.render = original.render;
       if (link.line && original.texture) link.line.texture = original.texture;

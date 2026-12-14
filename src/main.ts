@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings.ts
 import { fillPaletteSelect } from './palettes.ts';
 import { NativeGraphs, PANEL_VIEW } from './native.ts';
 import { Ontology, apply, conflicts, isIncludedNote, serialize, usage, type Change, type Note, type RawDictionary, type Usage } from 'tag-ontology';
-import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type NativeData } from 'tag-ontology/view';
+import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type FocusMode, type NativeData, type TagSizeBasis, type TagSizeMode } from 'tag-ontology/view';
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
@@ -363,14 +363,14 @@ export default class TagOntologyPlugin extends Plugin {
     if (!Number.isInteger(depth) || depth < 0 || depth >= palette.length || !/^#[0-9a-f]{6}$/i.test(color) || palette[depth] === color) return;
     const next = [...palette]; next[depth] = color;
     Object.assign(this.settings, editPalette(this.settings, next));
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async choosePalette(key: string): Promise<void> {
     const change = paletteChoice(this.settings, key);
     if (!change) return;
     Object.assign(this.settings, change);
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async resizePalette(delta: 1 | -1): Promise<void> {
@@ -378,14 +378,14 @@ export default class TagOntologyPlugin extends Plugin {
     const change = resizedPalette(this.settings, delta);
     if (!change) return;
     Object.assign(this.settings, change);
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async savePaletteAs(name: string): Promise<void> {
     const previous = { key: this.settings.hierarchyPalettePreset, working: [...this.settings.customHierarchyPalette], source: this.settings.workingPaletteSource };
     const change = namedPalette(this.settings, name), savedName = change.savedHierarchyPalettes.at(-1)!.name;
     Object.assign(this.settings, change);
-    try { await this.saveSettings(); }
+    try { await this.saveSettings(true, false); }
     catch (error) {
       this.settings.savedHierarchyPalettes = this.settings.savedHierarchyPalettes.filter(palette => palette.name !== savedName);
       if (this.settings.hierarchyPalettePreset === change.hierarchyPalettePreset) this.settings.hierarchyPalettePreset = previous.key;
@@ -404,7 +404,7 @@ export default class TagOntologyPlugin extends Plugin {
     const change = deletedPalette(this.settings, name);
     if (!change) return;
     Object.assign(this.settings, change);
-    try { await this.saveSettings(); }
+    try { await this.saveSettings(true, false); }
     catch (error) {
       const replaced = this.settings.savedHierarchyPalettes.some(palette => palette.name.toLowerCase() === name.toLowerCase());
       if (!replaced) {
@@ -435,11 +435,11 @@ export default class TagOntologyPlugin extends Plugin {
     if (notify && prev !== next) this.native.refreshLocale();
   }
 
-  async saveSettings(refreshViews = true): Promise<void> {
+  async saveSettings(refreshViews = true, reloadModel = true): Promise<void> {
     this.settings = sanitizeSettings(this.settings, this.app.vault.configDir);
     this.applyLocale();
     await this.saveState();
-    if (refreshViews) await this.refreshViews({ notify: true, linked: 'settings' });
+    if (refreshViews) await this.refreshViews({ notify: true, linked: 'settings', reloadModel });
     this.settingsTab?.syncPaletteControls();
   }
 
@@ -490,18 +490,18 @@ export default class TagOntologyPlugin extends Plugin {
     this.refreshTimer = window.setTimeout(() => {
       this.refreshTimer = undefined;
       const redraw = this.redraw; this.redraw = false;
-      void this.refreshViews({ redraw });
+      void this.refreshViews({ redraw, reloadModel: redraw });
     }, 300);
   }
 
-  private async refreshViews({ redraw = true, notify = false, linked = 'refresh' } = {}): Promise<void> {
+  private async refreshViews({ redraw = true, reloadModel = true, notify = false, linked = 'refresh' } = {}): Promise<void> {
     if (this.disposed) return;
     // With the 3D view off, its tabs close, so the workspace doesn't bring them back (and load three.js) on the next start.
     if (!this.settings.enable3d) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_3D)) leaf.detach();
     if (!this.settings.enableExplorer) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_EXPLORER)) leaf.detach();
     try {
-      if (redraw || !this.model || !this.raw || this.error !== undefined) await this.loadModel();
-      else this.buildModel();
+      if (reloadModel || !this.model || !this.raw || this.error !== undefined) await this.loadModel();
+      else if (!redraw) this.buildModel();
       if (!this.disposed) {
         if (redraw && !this.settings.tagColor) this.accent = this.readAccent();
         this.native.refresh(redraw, linked);
@@ -607,6 +607,33 @@ class OntologySettingsTab extends PluginSettingTab {
     return { auto: t('settings.general.language.auto'), ...LOCALE_LABELS };
   }
 
+  private focusModeOptions(): Record<FocusMode, string> {
+    return {
+      off: t('settings.focus.mode.off'),
+      neighbors: t('settings.focus.mode.neighbors'),
+      'direct+notes': t('settings.focus.mode.directNotes'),
+      branch: t('settings.focus.mode.branch'),
+      'branch+direct-notes': t('settings.focus.mode.branchDirectNotes'),
+      'branch+notes': t('settings.focus.mode.branchNotes'),
+    };
+  }
+
+  private tagSizeModeOptions(): Record<TagSizeMode, string> {
+    return {
+      visible: t('settings.graph.tagSizeMode.visible'),
+      cumulative: t('settings.graph.tagSizeMode.cumulative'),
+      expanded: t('settings.graph.tagSizeMode.expanded'),
+    };
+  }
+
+  private tagSizeBasisOptions(): Record<TagSizeBasis, string> {
+    return {
+      tag: t('settings.graph.tagSizeBasis.tag'),
+      link: t('settings.graph.tagSizeBasis.link'),
+      'tag+link': t('settings.graph.tagSizeBasis.tagLink'),
+    };
+  }
+
   // Obsidian 1.13+ renders these declaratively and indexes them for settings search.
   getSettingDefinitions(): SettingDefinitionItem[] {
     const custom = () => this.owner.settings.customColors;
@@ -633,11 +660,12 @@ class OntologySettingsTab extends PluginSettingTab {
         { name: t('settings.sidebar.tagList.name'), desc: t('settings.sidebar.tagList.desc'), control: { type: 'dropdown', key: 'tagListStyle', defaultValue: DEFAULT_SETTINGS.tagListStyle, options: { chips: t('settings.sidebar.tagList.chips'), list: t('settings.sidebar.tagList.list') } } },
       ] },
       { type: 'group', heading: t('settings.focus.heading'), items: [
-        { name: t('settings.focus.main.name'), desc: t('settings.focus.main.desc'), control: { type: 'toggle', key: 'focus', defaultValue: DEFAULT_SETTINGS.focus } },
-        { name: t('settings.focus.descendants.name'), desc: t('settings.focus.descendants.desc'), visible: () => this.owner.settings.focus,
-          control: { type: 'toggle', key: 'focusDescendants', defaultValue: DEFAULT_SETTINGS.focusDescendants } },
-        { name: t('settings.focus.notes.name'), desc: t('settings.focus.notes.desc'), visible: () => this.owner.settings.focus,
-          control: { type: 'toggle', key: 'focusNotes', defaultValue: DEFAULT_SETTINGS.focusNotes } },
+        { name: t('settings.focus.mode.name'), desc: t('settings.focus.mode.desc'), control: { type: 'dropdown', key: 'focusMode', defaultValue: DEFAULT_SETTINGS.focusMode, options: this.focusModeOptions() } },
+      ] },
+      { type: 'group', heading: t('settings.graph.heading'), items: [
+        { name: t('settings.graph.tagSizeMode.name'), desc: t('settings.graph.tagSizeMode.desc'), control: { type: 'dropdown', key: 'tagSizeMode', defaultValue: DEFAULT_SETTINGS.tagSizeMode, options: this.tagSizeModeOptions() } },
+        { name: t('settings.graph.tagSizeBasis.name'), desc: t('settings.graph.tagSizeBasis.desc'), control: { type: 'dropdown', key: 'tagSizeBasis', defaultValue: DEFAULT_SETTINGS.tagSizeBasis, options: this.tagSizeBasisOptions() } },
+        { name: t('settings.graph.noteLinkSize.name'), desc: t('settings.graph.noteLinkSize.desc'), control: { type: 'toggle', key: 'noteLinkSize', defaultValue: DEFAULT_SETTINGS.noteLinkSize } },
       ] },
       { type: 'group', heading: t('settings.views.heading'), items: [
         { name: t('settings.views.tree.name'), desc: t('settings.views.tree.desc'), control: { type: 'toggle', key: 'enableTree', defaultValue: DEFAULT_SETTINGS.enableTree } },
@@ -704,7 +732,7 @@ class OntologySettingsTab extends PluginSettingTab {
     if (key === 'colorMode') {
       if (value !== 'default' && value !== 'single' && value !== 'depth') return;
       Object.assign(this.owner.settings, { customColors: value !== 'default', hierarchyColors: value === 'depth' });
-      await this.owner.saveSettings();
+      await this.owner.saveSettings(true, false);
       if (requireApiVersion('1.13.0')) this.update(); else this.renderLegacy();
       return;
     }
@@ -713,7 +741,7 @@ class OntologySettingsTab extends PluginSettingTab {
       return;
     }
     this.owner.settings = sanitizeSettings({ ...this.owner.settings, [key]: value }, this.app.vault.configDir);
-    await this.owner.saveSettings(key !== 'language');
+    await this.owner.saveSettings(key !== 'language', false);
     if (key === 'language') {
       if (requireApiVersion('1.13.0')) this.update(); else this.renderLegacy();
       return;
@@ -852,22 +880,23 @@ class OntologySettingsTab extends PluginSettingTab {
       dropdown.addOption('chips', t('settings.sidebar.tagList.chips')).addOption('list', t('settings.sidebar.tagList.list')).setValue(this.owner.settings.tagListStyle).onChange(value => this.setControlValue('tagListStyle', value));
     });
     new Setting(containerEl).setName(t('settings.focus.heading')).setHeading();
-    const scope: Setting[] = [];
-    new Setting(containerEl).setName(t('settings.focus.main.name')).setDesc(t('settings.focus.main.desc')).addToggle((toggle) => {
-      toggle.setValue(this.owner.settings.focus).onChange((value) => {
-        for (const setting of scope) setting.settingEl.toggle(value);
-        return this.setControlValue('focus', value);
-      });
+    new Setting(containerEl).setName(t('settings.focus.mode.name')).setDesc(t('settings.focus.mode.desc')).addDropdown((dropdown) => {
+      for (const [optKey, label] of Object.entries(this.focusModeOptions())) dropdown.addOption(optKey, label);
+      dropdown.setValue(this.owner.settings.focusMode).onChange(value => this.setControlValue('focusMode', value));
     });
-    for (const [key, nameKey, descKey] of [
-      ['focusDescendants', 'settings.focus.descendants.name', 'settings.focus.descendants.desc'],
-      ['focusNotes', 'settings.focus.notes.name', 'settings.focus.notes.desc'],
+    new Setting(containerEl).setName(t('settings.graph.heading')).setHeading();
+    for (const [key, name, desc, options] of [
+      ['tagSizeMode', t('settings.graph.tagSizeMode.name'), t('settings.graph.tagSizeMode.desc'), this.tagSizeModeOptions()],
+      ['tagSizeBasis', t('settings.graph.tagSizeBasis.name'), t('settings.graph.tagSizeBasis.desc'), this.tagSizeBasisOptions()],
     ] as const) {
-      scope.push(new Setting(containerEl).setName(t(nameKey)).setDesc(t(descKey)).addToggle((toggle) => {
-        toggle.setValue(this.owner.settings[key]).onChange(value => this.setControlValue(key, value));
-      }));
+      new Setting(containerEl).setName(name).setDesc(desc).addDropdown((dropdown) => {
+        for (const [optKey, label] of Object.entries(options)) dropdown.addOption(optKey, label);
+        dropdown.setValue(this.owner.settings[key]).onChange(value => this.setControlValue(key, value));
+      });
     }
-    for (const setting of scope) setting.settingEl.toggle(this.owner.settings.focus);
+    new Setting(containerEl).setName(t('settings.graph.noteLinkSize.name')).setDesc(t('settings.graph.noteLinkSize.desc')).addToggle((toggle) => {
+      toggle.setValue(this.owner.settings.noteLinkSize).onChange(value => this.setControlValue('noteLinkSize', value));
+    });
     new Setting(containerEl).setName(t('settings.views.heading')).setHeading();
     for (const [key, nameKey, descKey] of [
       ['enableTree', 'settings.views.tree.name', 'settings.views.tree.desc'],
