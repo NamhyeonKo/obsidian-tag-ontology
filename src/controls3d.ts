@@ -1,8 +1,6 @@
 import { Setting, debounce, setIcon, setTooltip, type Debouncer } from 'obsidian';
-import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, t, type Forces, type StringMessageKey } from 'tag-ontology/view';
+import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, focusFlagsFromMode, t, type FocusMode, type Forces, type StringMessageKey, type TagSizeBasis, type TagSizeMode } from 'tag-ontology/view';
 import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
-import { focusFlagsFromMode, focusModeLabels, type FocusMode } from './focus-mode.ts';
-import { tagSizingLabels, type TagSizeBasis, type TagSizeMode } from './node-sizing.ts';
 
 export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'tagSizing' | 'focus' | 'reset';
 export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;
@@ -140,28 +138,20 @@ export class Controls3D {
       return body;
     };
 
-    const addToggleText = (
-      parent: HTMLElement,
-      name: string,
-      tooltip: string,
-      get: () => boolean,
-      set: (value: boolean) => void,
-    ) => {
-      const row = new Setting(parent).setName(name).addToggle(c => {
-        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
-        this.syncs.push(() => { c.setValue(get()); });
-      });
-      row.settingEl.addClass('mod-toggle');
-      setTooltip(row.nameEl, tooltip);
-    };
-
     const addToggle = (
       parent: HTMLElement,
       nameKey: StringMessageKey,
       tooltipKey: StringMessageKey,
       get: () => boolean,
       set: (value: boolean) => void,
-    ) => addToggleText(parent, t(nameKey), t(tooltipKey), get, set);
+    ) => {
+      const row = new Setting(parent).setName(t(nameKey)).addToggle(c => {
+        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
+        this.syncs.push(() => { c.setValue(get()); });
+      });
+      row.settingEl.addClass('mod-toggle');
+      setTooltip(row.nameEl, t(tooltipKey));
+    };
 
     const addSlider = (
       parent: HTMLElement,
@@ -181,18 +171,18 @@ export class Controls3D {
 
     const addDropdown = (
       parent: HTMLElement,
-      name: string,
-      tooltip: string,
+      nameKey: StringMessageKey,
+      tooltipKey: StringMessageKey,
       options: Record<string, string>,
       get: () => string,
       set: (value: string) => void,
     ) => {
-      const row = new Setting(parent).setName(name).addDropdown(c => {
+      const row = new Setting(parent).setName(t(nameKey)).addDropdown(c => {
         for (const [key, label] of Object.entries(options)) c.addOption(key, label);
         c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
         this.syncs.push(() => { c.setValue(get()); });
       });
-      setTooltip(row.nameEl, tooltip);
+      setTooltip(row.nameEl, t(tooltipKey));
     };
 
     const addReset = (parent: HTMLElement, action: () => void) => {
@@ -273,12 +263,15 @@ export class Controls3D {
         this.debouncedSave();
       },
     );
-    const sizing = tagSizingLabels();
     addDropdown(
       display,
-      sizing.modeName,
-      sizing.modeDesc,
-      sizing.modes,
+      'settings.graph.tagSizeMode.name',
+      'settings.graph.tagSizeMode.desc',
+      {
+        visible: t('settings.graph.tagSizeMode.visible'),
+        cumulative: t('settings.graph.tagSizeMode.cumulative'),
+        expanded: t('settings.graph.tagSizeMode.expanded'),
+      } satisfies Record<TagSizeMode, string>,
       () => this.owner.settings.tagSizeMode,
       value => {
         this.owner.settings.tagSizeMode = value as TagSizeMode;
@@ -288,9 +281,13 @@ export class Controls3D {
     );
     addDropdown(
       display,
-      sizing.basisName,
-      sizing.basisDesc,
-      sizing.bases,
+      'settings.graph.tagSizeBasis.name',
+      'settings.graph.tagSizeBasis.desc',
+      {
+        tag: t('settings.graph.tagSizeBasis.tag'),
+        link: t('settings.graph.tagSizeBasis.link'),
+        'tag+link': t('settings.graph.tagSizeBasis.tagLink'),
+      } satisfies Record<TagSizeBasis, string>,
       () => this.owner.settings.tagSizeBasis,
       value => {
         this.owner.settings.tagSizeBasis = value as TagSizeBasis;
@@ -298,10 +295,10 @@ export class Controls3D {
         this.saveNow();
       },
     );
-    addToggleText(
+    addToggle(
       display,
-      sizing.noteLinkSizeName,
-      sizing.noteLinkSizeDesc,
+      'settings.graph.noteLinkSize.name',
+      'settings.graph.noteLinkSize.desc',
       () => this.owner.settings.noteLinkSize,
       value => {
         this.owner.settings.noteLinkSize = value;
@@ -309,12 +306,18 @@ export class Controls3D {
         this.saveNow();
       },
     );
-    const focusLabels = focusModeLabels();
     addDropdown(
       display,
-      focusLabels.name,
-      focusLabels.desc,
-      focusLabels.modes,
+      'settings.focus.mode.name',
+      'settings.focus.mode.desc',
+      {
+        off: t('settings.focus.mode.off'),
+        neighbors: t('settings.focus.mode.neighbors'),
+        'direct+notes': t('settings.focus.mode.directNotes'),
+        branch: t('settings.focus.mode.branch'),
+        'branch+direct-notes': t('settings.focus.mode.branchDirectNotes'),
+        'branch+notes': t('settings.focus.mode.branchNotes'),
+      } satisfies Record<FocusMode, string>,
       () => this.owner.settings.focusMode,
       value => {
         const mode = value as FocusMode;

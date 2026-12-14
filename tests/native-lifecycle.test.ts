@@ -156,7 +156,7 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
   const code = await transform(readFileSync(new URL('../src/native.ts', import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
   const module = new SourceTextModule(code.code, { context });
   await module.link(async specifier => {
-    if (specifier === './legend.ts' || specifier === './graph-modes.ts' || specifier === './node-sizing.ts' || specifier === './focus-mode.ts') {
+    if (specifier === './legend.ts' || specifier === './graph-modes.ts') {
       const code = await transform(readFileSync(new URL('../src/' + specifier.slice(2), import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
       return new SourceTextModule(code.code, { context });
     }

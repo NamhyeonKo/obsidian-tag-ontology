@@ -1,6 +1,6 @@
 import { renderDepthLegend } from './legend.ts';
 import { Component, ItemView, TFile, setIcon, setTooltip, type WorkspaceLeaf } from 'obsidian';
-import { applySearchFilter, arrowAt, buildLayer, cameraDepth, cssColorToHex, edgeKey, fitView, fogRange, labelBounds, labelScale, removeOrphans, springBack, t, tPlural, type EdgeKind, type NativeData, type Point3D, type StringMessageKey } from 'tag-ontology/view';
+import { applySearchFilter, arrowAt, buildLayer, cameraDepth, computeTagWeights, cssColorToHex, edgeKey, fitView, focusIdsForMode, fogRange, isDefaultTagSizing, labelBounds, labelScale, linkTone, removeOrphans, springBack, t, tPlural, type EdgeKind, type NativeData, type Point3D, type StringMessageKey } from 'tag-ontology/view';
 import { graphModeBar } from './graph-modes.ts';
 import type { ForceGraph3DInstance } from '3d-force-graph';
 import type SpriteText from 'three-spritetext';
@@ -9,8 +9,6 @@ import type TagOntologyPlugin from './main.ts';
 import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { Controls3D, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
-import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
-import { focusIdsForMode, focusLinkTone } from './focus-mode.ts';
 
 export const VIEW_3D = 'tag-ontology-3d';
 
@@ -500,7 +498,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   }
 
   private lineColor(link: Link3D) {
-    const tone = focusLinkTone(idOf(link.source), idOf(link.target), { center: this.center, lit: this.lit, hovered: !!this.hover });
+    const tone = linkTone(idOf(link.source), idOf(link.target), { center: this.center, lit: this.lit, hovered: !!this.hover });
     return tone === 'accent' ? this.colors.accent : tone === 'faded' ? mix(this.colors.line, this.colors.background, 0.7) : this.colors.line;
   }
 
@@ -688,7 +686,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const faded = new three.Color(fadedHex);
     const highlight = { center: this.center, lit: this.lit, hovered: !!this.hover };
     const toneColor = (link: Link3D) => {
-      const tone = focusLinkTone(idOf(link.source), idOf(link.target), highlight);
+      const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
       return tone === 'accent' ? accent : tone === 'faded' ? faded : normal;
     };
     if (this.displaySettings.linkThickness > 1 && this.thickLinks) {
@@ -696,7 +694,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       const accentRelated = new three.Color(mix(this.colors.accent, this.colors.background, 0.25));
       const fadedRelated = new three.Color(mix(fadedHex, this.colors.background, 0.25));
       this.links.forEach((link, index) => {
-        const tone = focusLinkTone(idOf(link.source), idOf(link.target), highlight);
+        const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
         const c = link.kind === 'related'
           ? (tone === 'accent' ? accentRelated : tone === 'faded' ? fadedRelated : normalRelated)
           : (tone === 'accent' ? accent : tone === 'faded' ? faded : normal);

@@ -4,8 +4,6 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import * as settings from '../src/settings.ts';
-import * as focusMode from '../src/focus-mode.ts';
-import * as nodeSizing from '../src/node-sizing.ts';
 import * as view from 'tag-ontology/view';
 
 class El {
@@ -181,8 +179,6 @@ async function setup(initial?: Partial<settings.Settings>) {
       setTooltip: (el: El, text: string) => { el.attrs['aria-label'] = text; },
     }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './focus-mode.ts' ? { ...focusMode }
-      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () {

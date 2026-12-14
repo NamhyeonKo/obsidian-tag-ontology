@@ -5,8 +5,6 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology, isIncludedNote } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
-import * as focusMode from '../src/focus-mode.ts';
-import * as nodeSizing from '../src/node-sizing.ts';
 import * as view from 'tag-ontology/view';
 import * as palettes from '../src/palettes.ts';
 import * as coreModule from 'tag-ontology';
@@ -223,8 +221,6 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
       : specifier === 'tag-ontology/view' ? { ...view }
       : specifier === './palettes.ts' ? { ...palettes }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './focus-mode.ts' ? { ...focusMode }
-      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology' ? { ...coreModule }
       : specifier === './graph3d.ts' ? { VIEW_3D: 'tag-ontology-3d', Graph3DView: class {} }
       : specifier === './explorer.ts' ? { VIEW_EXPLORER: 'tag-ontology-explorer', ExplorerView: class {} }

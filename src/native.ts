@@ -7,11 +7,9 @@ import { ExplorerCanvas } from './explorer.ts';
 import { ItemView, Modal, Notice, TFile, setIcon, setTooltip, type App, type WorkspaceLeaf } from 'obsidian';
 import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
-import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
-import { focusIdsForMode } from './focus-mode.ts';
 import { TagSuggest } from './search.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
-import { TAKE_OUT, buildLayer, edgeKey, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
+import { TAKE_OUT, buildLayer, computeTagWeights, edgeKey, focusIdsForMode, getLocale, groupNonCanonical, groupRedundant, isDefaultTagSizing, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
 
 interface Texture { constructor: { from(canvas: HTMLCanvasElement): Texture }; destroy(): void }
 interface NativeLink {

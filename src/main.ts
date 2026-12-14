@@ -3,12 +3,10 @@ import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings.ts
 import { fillPaletteSelect } from './palettes.ts';
 import { NativeGraphs, PANEL_VIEW } from './native.ts';
 import { Ontology, apply, conflicts, isIncludedNote, serialize, usage, type Change, type Note, type RawDictionary, type Usage } from 'tag-ontology';
-import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type NativeData } from 'tag-ontology/view';
+import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type FocusMode, type NativeData, type TagSizeBasis, type TagSizeMode } from 'tag-ontology/view';
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
-import { focusModeLabels } from './focus-mode.ts';
-import { tagSizingLabels } from './node-sizing.ts';
 
 export type { Settings } from './settings.ts';
 
@@ -609,16 +607,37 @@ class OntologySettingsTab extends PluginSettingTab {
     return { auto: t('settings.general.language.auto'), ...LOCALE_LABELS };
   }
 
-  private graphHeading(): string {
-    return getLocale() === 'ko' ? '그래프' : 'Graph';
+  private focusModeOptions(): Record<FocusMode, string> {
+    return {
+      off: t('settings.focus.mode.off'),
+      neighbors: t('settings.focus.mode.neighbors'),
+      'direct+notes': t('settings.focus.mode.directNotes'),
+      branch: t('settings.focus.mode.branch'),
+      'branch+direct-notes': t('settings.focus.mode.branchDirectNotes'),
+      'branch+notes': t('settings.focus.mode.branchNotes'),
+    };
+  }
+
+  private tagSizeModeOptions(): Record<TagSizeMode, string> {
+    return {
+      visible: t('settings.graph.tagSizeMode.visible'),
+      cumulative: t('settings.graph.tagSizeMode.cumulative'),
+      expanded: t('settings.graph.tagSizeMode.expanded'),
+    };
+  }
+
+  private tagSizeBasisOptions(): Record<TagSizeBasis, string> {
+    return {
+      tag: t('settings.graph.tagSizeBasis.tag'),
+      link: t('settings.graph.tagSizeBasis.link'),
+      'tag+link': t('settings.graph.tagSizeBasis.tagLink'),
+    };
   }
 
   // Obsidian 1.13+ renders these declaratively and indexes them for settings search.
   getSettingDefinitions(): SettingDefinitionItem[] {
     const custom = () => this.owner.settings.customColors;
     const palette = () => custom() && this.owner.settings.hierarchyColors;
-    const focusLabels = focusModeLabels();
-    const sizing = tagSizingLabels();
     return [
       { type: 'group', heading: t('settings.general.heading'), items: [
         { name: t('settings.general.language.name'), desc: t('settings.general.language.desc'),
@@ -641,12 +660,12 @@ class OntologySettingsTab extends PluginSettingTab {
         { name: t('settings.sidebar.tagList.name'), desc: t('settings.sidebar.tagList.desc'), control: { type: 'dropdown', key: 'tagListStyle', defaultValue: DEFAULT_SETTINGS.tagListStyle, options: { chips: t('settings.sidebar.tagList.chips'), list: t('settings.sidebar.tagList.list') } } },
       ] },
       { type: 'group', heading: t('settings.focus.heading'), items: [
-        { name: focusLabels.name, desc: focusLabels.desc, control: { type: 'dropdown', key: 'focusMode', defaultValue: DEFAULT_SETTINGS.focusMode, options: focusLabels.modes } },
+        { name: t('settings.focus.mode.name'), desc: t('settings.focus.mode.desc'), control: { type: 'dropdown', key: 'focusMode', defaultValue: DEFAULT_SETTINGS.focusMode, options: this.focusModeOptions() } },
       ] },
-      { type: 'group', heading: this.graphHeading(), items: [
-        { name: sizing.modeName, desc: sizing.modeDesc, control: { type: 'dropdown', key: 'tagSizeMode', defaultValue: DEFAULT_SETTINGS.tagSizeMode, options: sizing.modes } },
-        { name: sizing.basisName, desc: sizing.basisDesc, control: { type: 'dropdown', key: 'tagSizeBasis', defaultValue: DEFAULT_SETTINGS.tagSizeBasis, options: sizing.bases } },
-        { name: sizing.noteLinkSizeName, desc: sizing.noteLinkSizeDesc, control: { type: 'toggle', key: 'noteLinkSize', defaultValue: DEFAULT_SETTINGS.noteLinkSize } },
+      { type: 'group', heading: t('settings.graph.heading'), items: [
+        { name: t('settings.graph.tagSizeMode.name'), desc: t('settings.graph.tagSizeMode.desc'), control: { type: 'dropdown', key: 'tagSizeMode', defaultValue: DEFAULT_SETTINGS.tagSizeMode, options: this.tagSizeModeOptions() } },
+        { name: t('settings.graph.tagSizeBasis.name'), desc: t('settings.graph.tagSizeBasis.desc'), control: { type: 'dropdown', key: 'tagSizeBasis', defaultValue: DEFAULT_SETTINGS.tagSizeBasis, options: this.tagSizeBasisOptions() } },
+        { name: t('settings.graph.noteLinkSize.name'), desc: t('settings.graph.noteLinkSize.desc'), control: { type: 'toggle', key: 'noteLinkSize', defaultValue: DEFAULT_SETTINGS.noteLinkSize } },
       ] },
       { type: 'group', heading: t('settings.views.heading'), items: [
         { name: t('settings.views.tree.name'), desc: t('settings.views.tree.desc'), control: { type: 'toggle', key: 'enableTree', defaultValue: DEFAULT_SETTINGS.enableTree } },
@@ -860,24 +879,22 @@ class OntologySettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName(t('settings.sidebar.tagList.name')).setDesc(t('settings.sidebar.tagList.desc')).addDropdown((dropdown) => {
       dropdown.addOption('chips', t('settings.sidebar.tagList.chips')).addOption('list', t('settings.sidebar.tagList.list')).setValue(this.owner.settings.tagListStyle).onChange(value => this.setControlValue('tagListStyle', value));
     });
-    const focusLabels = focusModeLabels();
     new Setting(containerEl).setName(t('settings.focus.heading')).setHeading();
-    new Setting(containerEl).setName(focusLabels.name).setDesc(focusLabels.desc).addDropdown((dropdown) => {
-      for (const [optKey, label] of Object.entries(focusLabels.modes)) dropdown.addOption(optKey, label);
+    new Setting(containerEl).setName(t('settings.focus.mode.name')).setDesc(t('settings.focus.mode.desc')).addDropdown((dropdown) => {
+      for (const [optKey, label] of Object.entries(this.focusModeOptions())) dropdown.addOption(optKey, label);
       dropdown.setValue(this.owner.settings.focusMode).onChange(value => this.setControlValue('focusMode', value));
     });
-    const sizing = tagSizingLabels();
-    new Setting(containerEl).setName(this.graphHeading()).setHeading();
+    new Setting(containerEl).setName(t('settings.graph.heading')).setHeading();
     for (const [key, name, desc, options] of [
-      ['tagSizeMode', sizing.modeName, sizing.modeDesc, sizing.modes],
-      ['tagSizeBasis', sizing.basisName, sizing.basisDesc, sizing.bases],
+      ['tagSizeMode', t('settings.graph.tagSizeMode.name'), t('settings.graph.tagSizeMode.desc'), this.tagSizeModeOptions()],
+      ['tagSizeBasis', t('settings.graph.tagSizeBasis.name'), t('settings.graph.tagSizeBasis.desc'), this.tagSizeBasisOptions()],
     ] as const) {
       new Setting(containerEl).setName(name).setDesc(desc).addDropdown((dropdown) => {
         for (const [optKey, label] of Object.entries(options)) dropdown.addOption(optKey, label);
         dropdown.setValue(this.owner.settings[key]).onChange(value => this.setControlValue(key, value));
       });
     }
-    new Setting(containerEl).setName(sizing.noteLinkSizeName).setDesc(sizing.noteLinkSizeDesc).addToggle((toggle) => {
+    new Setting(containerEl).setName(t('settings.graph.noteLinkSize.name')).setDesc(t('settings.graph.noteLinkSize.desc')).addToggle((toggle) => {
       toggle.setValue(this.owner.settings.noteLinkSize).onChange(value => this.setControlValue('noteLinkSize', value));
     });
     new Setting(containerEl).setName(t('settings.views.heading')).setHeading();

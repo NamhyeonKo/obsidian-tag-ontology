@@ -23,10 +23,8 @@ test('plugin settings are the view settings plus the Obsidian-only fields', () =
   const legacy = { highlightColor: '#8b6cef', tagColor: '#8b6cef', layout: 'radial', customHierarchyPalette: ['#112233'],
     dictionaryPath: 'Tag-Dictionary.json', locationNoticeShown: true };
   assert.deepEqual(sanitizeSettings(legacy, '.obsidian'),
-    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true,
-      tagSizeMode: 'visible', tagSizeBasis: 'tag+link', noteLinkSize: true, focusMode: 'off' });
-  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false,
-    tagSizeMode: 'visible', tagSizeBasis: 'tag+link', noteLinkSize: true, focusMode: 'off' });
+    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true });
+  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false });
   assert.deepEqual(sanitizeSettings(null, '.obsidian'), DEFAULT_SETTINGS);
 });
 

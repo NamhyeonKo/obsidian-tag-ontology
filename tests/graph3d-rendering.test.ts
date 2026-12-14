@@ -7,8 +7,6 @@ import * as THREE from 'three';
 import { Ontology } from 'tag-ontology';
 import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
-import * as focusMode from '../src/focus-mode.ts';
-import * as nodeSizing from '../src/node-sizing.ts';
 
 interface Node { id: string; x: number; y: number; z: number; degree?: number; weight?: number; radius: number }
 interface Renderer {
@@ -33,8 +31,6 @@ async function setup(owner: object = {}) {
       : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './focus-mode.ts' ? { ...focusMode }
-      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [name, value] of Object.entries(exports)) this.setExport(name, value); }, { context });
@@ -192,8 +188,6 @@ async function openCanvas(opts: {
   await controlsModule.link(specifier => {
     const exports = specifier === 'obsidian' ? obsidianExports
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './focus-mode.ts' ? { ...focusMode }
-      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
@@ -206,8 +200,6 @@ async function openCanvas(opts: {
       : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
-      : specifier === './focus-mode.ts' ? { ...focusMode }
-      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
