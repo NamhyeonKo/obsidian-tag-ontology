@@ -144,11 +144,14 @@ export class NativeGraphs {
   private destroyed = false;
   private centerTimer?: number;
   private current?: Session;
+  private lastMode: GraphMode | '2d' = '2d';
   private linked = new Set<LinkedGraph>();
   private failed = new WeakSet<WorkspaceLeaf>();
   // One sidebar panel serves every graph tab: a tag's details, the dictionary check, or the root tags until either is chosen.
   private panelRoot?: HTMLElement;
   private panel?: HTMLElement;
+  private graphBar?: HTMLElement;
+  private openGraphLabel?: HTMLElement;
   private panelKey?: string;
   private homeKey?: string;
   private history: PanelView[] = [{ kind: 'roots' }]; private at = 0;
@@ -379,8 +382,8 @@ export class NativeGraphs {
     try { session.renderer.testCSS(); } catch (error) { this.fail(session.leaf, error); }
   }
 
-  link(view: LinkedGraph) { this.linked.add(view); }
-  unlink(view: LinkedGraph) { this.linked.delete(view); }
+  link(view: LinkedGraph) { this.linked.add(view); this.syncNav(); }
+  unlink(view: LinkedGraph) { this.linked.delete(view); this.syncNav(); }
 
   activate(leaf: WorkspaceLeaf | null) {
     const session = leaf ? this.sessions.get(leaf) : undefined;
@@ -396,6 +399,8 @@ export class NativeGraphs {
     return mode && mode !== '2d' ? mode : session?.choice ?? this.owner.settings.layout;
   }
 
+  get lastGraphMode(): GraphMode | '2d' { return this.lastMode; }
+
   async switchMode(leaf: WorkspaceLeaf, mode: GraphMode | '2d'): Promise<void> {
     const session = this.sessions.get(leaf);
     if (!session) {
@@ -405,6 +410,7 @@ export class NativeGraphs {
     }
     if (mode === '2d') mode = session.choice;
     if (!modeEnabled(this.owner.settings, mode)) return;
+    this.lastMode = mode === '3d' || mode === 'explorer' ? mode : '2d';
     this.current = session;
     session.stopFit();
     if (mode !== '3d' && mode !== 'explorer') {
@@ -544,6 +550,13 @@ export class NativeGraphs {
       this.reveal(first.tag);
     });
     this.panel = el.createDiv('tag-ontology-panel');
+    this.graphBar = el.createDiv('tag-ontology-graph-bar');
+    this.graphBar.hidden = true;
+    const openBtn = this.graphBar.createEl('button', { cls: 'tag-ontology-open-graph', attr: { type: 'button' } });
+    const openIcon = openBtn.createSpan('tag-ontology-open-graph-icon');
+    setIcon(openIcon, 'git-fork');
+    this.openGraphLabel = openBtn.createSpan({ text: t('sidebar.openGraph') });
+    openBtn.addEventListener('click', () => { void this.owner.openView(); });
     // Obsidian mounts again when the tab is reopened; an open form comes back with it.
     if (this.mode) this.drawForm(); else this.renderPanel();
   }
@@ -552,6 +565,8 @@ export class NativeGraphs {
     if (el && this.panelRoot !== el) return;
     this.panelRoot = undefined;
     this.panel = undefined;
+    this.graphBar = undefined;
+    this.openGraphLabel = undefined;
     this.searchBox = undefined;
     this.nav = {};
     this.panelKey = undefined;
@@ -1556,6 +1571,8 @@ export class NativeGraphs {
     disable(edit, !tag || blocked); edit.toggleClass('is-active', this.mode?.kind === 'edit');
     setIcon(expand, !shown ? 'git-fork' : expanded || leaf ? 'waypoints' : 'circle-small');
     setTooltip(expand, t(!shown ? 'sidebar.openGraph' : leaf ? 'sidebar.noChildTags' : expanded ? 'sidebar.collapseInGraph' : 'sidebar.expandInGraph'), { placement: 'bottom' });
+    if (this.openGraphLabel) this.openGraphLabel.textContent = t('sidebar.openGraph');
+    if (this.graphBar) this.graphBar.hidden = shown || !this.owner.model || !!this.mode;
   }
   private iconButton(session: Session, parent: HTMLElement, icon: string, label: (() => string) | undefined, action: () => void, placement: 'right' | 'top' = 'right') {
     const button = parent.createEl('button', { cls: 'clickable-icon tag-ontology-icon' });

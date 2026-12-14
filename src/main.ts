@@ -443,13 +443,18 @@ export default class TagOntologyPlugin extends Plugin {
     this.settingsTab?.syncPaletteControls();
   }
 
-  async openView(graph: GraphMode | '2d' = '2d', newTab = false, source?: WorkspaceLeaf): Promise<void> {
+  async openView(graph?: GraphMode | '2d', newTab = false, source?: WorkspaceLeaf): Promise<void> {
     if (this.disposed) return;
     try {
       await this.checkOutsideChange();
       if (this.disposed) return;
       await this.loadModel();
       if (this.disposed) return;
+      const target: GraphMode | '2d' = graph ?? (
+        this.native.lastGraphMode === '3d' && this.settings.enable3d ? '3d'
+        : this.native.lastGraphMode === 'explorer' && this.settings.enableExplorer ? 'explorer'
+        : '2d'
+      );
       const active = this.app.workspace.getActiveViewOfType(ItemView)?.leaf;
       const existing = newTab ? undefined : source ?? this.app.workspace.getLeavesOfType('graph').find(leaf => leaf === active) ?? this.app.workspace.getLeavesOfType('graph')[0];
       const leaf = existing ?? this.app.workspace.getLeaf('tab');
@@ -457,7 +462,7 @@ export default class TagOntologyPlugin extends Plugin {
       if (this.disposed) return;
       // Attaches like attach() and also redraws the sidebar, which may still show a failure this load cleared.
       this.native.refresh(false);
-      await this.native.switchMode(leaf, graph);
+      await this.native.switchMode(leaf, target);
       if (this.disposed) return;
       // The sidebar tab opens and comes forward with the graph, even when the sidebar is closed or shows another tab.
       this.native.showPanel(true);
