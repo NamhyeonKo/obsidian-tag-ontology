@@ -1183,14 +1183,18 @@ test('3D tag node sizing modes update node radii while keeping degree for linkFo
   canvas.onunload();
 });
 
-test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settings) syncs Controls3D', async () => {
+test('3D Controls3D tagSizing change syncs 3D tabs, 2D reweight2d, skips graphData rebuild, and draw(settings) syncs Controls3D', async () => {
   const model = new Ontology({
     ai: { description: '', broader: [] },
     llm: { description: '', broader: ['ai'] },
   }, [{ path: 'N1.md', tags: ['ai'] }, { path: 'N2.md', tags: ['llm'] }]);
   const { graph } = stubGraph();
+  let graphDataCalls = 0;
+  const origGraphData = graph.graphData;
+  graph.graphData = () => { graphDataCalls++; return origGraphData(); };
   const syncCalls: unknown[] = [];
   const redraw2dCalls: string[] = [];
+  let reweight2dCalls = 0;
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
@@ -1200,6 +1204,7 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settin
       isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
       sync3d(source: unknown, change: string) { syncCalls.push([source, change]); },
       redraw2d(op: string) { redraw2dCalls.push(op); },
+      reweight2d() { reweight2dCalls++; },
     },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -1215,6 +1220,7 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settin
   };
   const { canvas, toggles, toggleValues } = await openCanvas({ owner, fakeGraph: graph });
   const radiusFor = (w: number) => (1.4 + Math.sqrt(w) * 0.3) * owner.settings.display3d.nodeSize;
+  const graphDataAfterOpen = graphDataCalls;
 
   // Initial visible + tag+link: #ai weight = 2 (N1, N2).
   assert.equal(canvas.nodes.get('#ai')?.weight, 2);
@@ -1226,15 +1232,18 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settin
   assert.ok(Math.abs(canvas.nodes.get('#ai')!.radius - radiusFor(1)) < 1e-6);
   assert.equal(syncCalls.length, 1);
   assert.equal((syncCalls[0] as [unknown, string])[1], 'tagSizing');
-  assert.deepEqual(redraw2dCalls, ['settings']);
+  assert.equal(reweight2dCalls, 1);
+  assert.deepEqual(redraw2dCalls, [], 'tagSizing uses fast-path reweight2d instead of redraw2d');
+  assert.equal(graphDataCalls, graphDataAfterOpen, 'tagSizing does not rebuild graphData');
 
-  // draw('settings') (from Plugin Settings) syncs Controls3D dropdown values.
+  // draw('settings') (from Plugin Settings) syncs Controls3D dropdown values and reuses existing topology.
   owner.settings.tagSizeMode = 'cumulative';
   owner.settings.tagSizeBasis = 'tag';
   canvas.draw('settings');
   assert.equal(toggleValues.get('Tag size mode'), 'cumulative');
   assert.equal(toggleValues.get('Tag size basis'), 'tag');
   assert.equal(canvas.nodes.get('#ai')?.weight, 1); // 1 descendant (llm)
+  assert.equal(graphDataCalls, graphDataAfterOpen, 'draw(settings) with unchanged shape skips graphData');
 
   // Hidden 3D tab receiving sync3d('tagSizing') syncs controls and flushes new weights on setVisible(true).
   canvas.setVisible(false);
@@ -1246,7 +1255,7 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settin
   canvas.onunload();
 });
 
-test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollup leak, and supports noteLinkSize toggle', async () => {
+test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollup leak, calls repaint2d, and supports noteLinkSize toggle', async () => {
   const model = new Ontology({
     ai: { description: '', broader: [] },
     llm: { description: '', broader: ['ai'] },
@@ -1259,6 +1268,8 @@ test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollu
   const { graph } = stubGraph();
   const syncCalls: string[] = [];
   const redraw2dCalls: string[] = [];
+  let repaint2dCalls = 0;
+  let reweight2dCalls = 0;
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
@@ -1269,6 +1280,8 @@ test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollu
       isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
       sync3d(_src: unknown, change: string) { syncCalls.push(change); },
       redraw2d(op: string) { redraw2dCalls.push(op); },
+      repaint2d() { repaint2dCalls++; },
+      reweight2d() { reweight2dCalls++; },
     },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -1292,7 +1305,8 @@ test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollu
   assert.equal(owner.settings.focusMode, 'neighbors');
   assert.deepEqual([...internal.lit!].sort(), ['#ai', '#ml']);
   assert.deepEqual(syncCalls, ['focus']);
-  assert.deepEqual(redraw2dCalls, ['settings']);
+  assert.equal(repaint2dCalls, 1);
+  assert.deepEqual(redraw2dCalls, [], 'focus uses fast-path repaint2d instead of redraw2d');
 
   // Regression: Direct.md -> #ai edge is faded (NOT accent) because Direct.md is not in lit!
   const directEdgeColor = internal.lineColor({ source: 'Direct.md', target: '#ai', kind: 'note' });
@@ -1311,5 +1325,97 @@ test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollu
   assert.equal(canvas.nodes.get('Direct.md')?.weight, 0);
   assert.ok(Math.abs(canvas.nodes.get('Direct.md')!.radius - 1.4 * owner.settings.display3d.nodeSize) < 1e-6);
   assert.ok(syncCalls.includes('tagSizing'));
+  assert.equal(reweight2dCalls, 1);
+  canvas.onunload();
+});
+
+test('3D frame() skips SpriteText creation for nodes behind the camera even when focused, while keeping far-away front focused labels visible', async () => {
+  const model = new Ontology({
+    behind: { description: '', broader: [] },
+    frontFar: { description: '', broader: [] },
+    frontNear: { description: '', broader: [] },
+  }, []);
+  const owner = {
+    model,
+    settings: { ...structuredClone(settings.DEFAULT_SETTINGS), focusMode: 'neighbors' as const },
+    native: { selectedTag: 'behind' as string | undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
+    tagColor: () => '#55c26a',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({ nodes: {}, numLinks: 0 }),
+  };
+  const { graph } = stubGraph();
+  const { canvas } = await openCanvas({ owner, fakeGraph: graph });
+  let createdLabels = 0;
+  class SpriteTextStub extends THREE.Sprite {
+    fontFace = ''; fontSize = 0;
+    private _color = '';
+    get color() { return this._color; }
+    set color(value: string) { this._color = value; }
+    constructor(_text = '', _height = 1, color = '') {
+      super(new THREE.SpriteMaterial());
+      this._color = color;
+      createdLabels++;
+    }
+  }
+  const internal = canvas as unknown as {
+    three: typeof THREE & { SpriteText: typeof SpriteTextStub };
+    ball: THREE.SphereGeometry;
+    pickMaterial: THREE.MeshBasicMaterial;
+    litDotMaterial: THREE.MeshLambertMaterial;
+    fadedDotMaterial: THREE.MeshLambertMaterial;
+    forward: THREE.Vector3;
+    lit?: Set<string>;
+    labelsDirty: boolean;
+    nodes: Map<string, { id: string; type: string; tag?: string; name: string; degree: number; weight: number; radius: number; x?: number; y?: number; z?: number; dot?: THREE.Mesh; label?: THREE.Sprite }>;
+    nodeObject(item: { id: string; type: string; tag?: string; name: string; degree: number; weight: number; radius: number }): THREE.Object3D;
+    buildDots(): void;
+    frame(): void;
+  };
+  internal.three = { ...THREE, SpriteText: SpriteTextStub } as unknown as typeof THREE & { SpriteText: typeof SpriteTextStub };
+  internal.ball = new THREE.SphereGeometry(1, 16, 12);
+  internal.pickMaterial = new THREE.MeshBasicMaterial({ visible: false });
+  internal.litDotMaterial = new THREE.MeshLambertMaterial();
+  internal.fadedDotMaterial = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.2 });
+  internal.forward = new THREE.Vector3();
+
+  // Camera at (0, 0, 50) looking toward -Z (forward = (0, 0, -1)).
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
+  camera.position.set(0, 0, 50);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  Object.assign(graph, {
+    camera: () => camera,
+    controls: () => ({ target: new THREE.Vector3(0, 0, 0) }),
+    height: () => 600,
+  });
+
+  // behindNode at z = 100 has depth = -50 (behind camera), frontFar at z = -900 has depth = 950 (in front, far away), frontNear at z = 0 has depth = 50.
+  const behindNode = { id: '#behind', type: 'tag', tag: 'behind', name: '#behind', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: 100 };
+  const frontFarNode = { id: '#frontFar', type: 'tag', tag: 'frontFar', name: '#frontFar', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: -900 };
+  const frontNearNode = { id: '#frontNear', type: 'tag', tag: 'frontNear', name: '#frontNear', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: 0 };
+  internal.nodes = new Map([behindNode, frontFarNode, frontNearNode].map(item => {
+    internal.nodeObject(item);
+    return [item.id, item];
+  }));
+  internal.buildDots();
+
+  // Focus all three nodes so opacity is 1 even for far nodes.
+  internal.lit = new Set(['#behind', '#frontFar', '#frontNear']);
+  internal.labelsDirty = true;
+  internal.frame();
+
+  assert.equal((behindNode as { label?: THREE.Sprite }).label, undefined, 'node behind camera (depth <= 0) must not create SpriteText even when focused');
+  assert.ok((frontFarNode as { label?: THREE.Sprite }).label, 'far-away focused node in front of camera creates SpriteText');
+  assert.equal((frontFarNode as { label?: THREE.Sprite }).label!.visible, true);
+  assert.ok((frontNearNode as { label?: THREE.Sprite }).label, 'near focused node in front of camera creates SpriteText');
+  assert.equal((frontNearNode as { label?: THREE.Sprite }).label!.visible, true);
+  assert.equal(createdLabels, 2);
+
+  // If a previously created front label moves behind the camera, it is hidden instead of staying visible.
+  frontNearNode.z = 60; // depth = -10
+  internal.labelsDirty = true;
+  internal.frame();
+  assert.equal((frontNearNode as { label?: THREE.Sprite }).label!.visible, false, 'existing label moved behind camera becomes hidden');
+  assert.equal(createdLabels, 2);
   canvas.onunload();
 });

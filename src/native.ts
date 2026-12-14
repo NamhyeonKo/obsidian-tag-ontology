@@ -47,8 +47,9 @@ interface Session {
   // The layered data last sent to the renderer, with the colors it gave each node.
   data?: NativeData;
   kinds: Map<string, EdgeKind>;
-  links: Map<NativeLink, { render: () => void; texture?: Texture }>;
+  links: Map<NativeLink, { render: () => void; texture?: Texture; typed: boolean }>;
   nodeRenders: Map<RendererNode, () => void>;
+  baseWeights: Map<RendererNode, number | undefined>;
   texture?: Texture; layout?: string;
   pendingRender?: boolean; pendingRecolor?: boolean;
   staticPositions?: { key: string; positions: Map<string, { x: number; y: number }> };
@@ -220,7 +221,7 @@ export class NativeGraphs {
       const status = overlay.createDiv('tag-ontology-status'); status.setAttribute('role', 'status');
       const session: Session = {
         leaf, view, renderer: r, active: true, original: r.setData, wrapped: () => {}, choice: this.owner.settings.layout, mindmapExpanded: [], viewports: new Map(),
-        click: r.onNodeClick, hovered: r.getHighlightNode, overlay, status, legend, recenter, kinds: new Map(), links: new Map(), nodeRenders: new Map(), toggles: {}, labels: [], mode: '2d', syncModes: () => {}, canvases: new Map(), stopFit: () => {}, stopInput: () => {}, press: () => {}, double: () => {}, repin: () => {}, grab: () => {}, home: new Map(), pressCount: 0,
+        click: r.onNodeClick, hovered: r.getHighlightNode, overlay, status, legend, recenter, kinds: new Map(), links: new Map(), nodeRenders: new Map(), baseWeights: new Map(), toggles: {}, labels: [], mode: '2d', syncModes: () => {}, canvases: new Map(), stopFit: () => {}, stopInput: () => {}, press: () => {}, double: () => {}, repin: () => {}, grab: () => {}, home: new Map(), pressCount: 0,
       };
       session.stopFit = () => {
         if (session.fitFrame !== undefined) window.cancelAnimationFrame(session.fitFrame);
@@ -482,6 +483,19 @@ export class NativeGraphs {
     for (const session of this.sessions.values()) this.render(session, operation);
   }
 
+  // Fast-path Focus update for open 2D sessions when only focusMode changes.
+  repaint2d() {
+    for (const session of this.sessions.values()) this.paint(session);
+  }
+
+  // Fast-path node weight update for open 2D sessions when only sizing settings change.
+  reweight2d() {
+    for (const session of this.sessions.values()) {
+      if (session.choice === 'mindmap') continue;
+      if (this.applyWeights(session) && session.mode === '2d') session.renderer.changed();
+    }
+  }
+
   // Forward a 3D settings panel change to every other open 3D view.
   sync3d(source: LinkedGraph, change: Sync3dChange) {
     for (const view of this.linked) {
@@ -661,30 +675,8 @@ export class NativeGraphs {
     };
     let result: unknown;
     try { result = session.original.call(r, layer.data); } finally { worker.postMessage = post; }
-    let weighted = false;
-    if (settings.layout !== 'mindmap') {
-      const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
-        ? undefined
-        : computeTagWeights({
-            model,
-            base: session.base,
-            layered: layer.data,
-            resolved: layer.resolved,
-            expanded: new Set(settings.expanded),
-            mode: settings.tagSizeMode,
-            basis: settings.tagSizeBasis,
-          });
-      const uniformNotes = !settings.noteLinkSize;
-      for (const node of r.nodes) {
-        if (weights?.has(node.id)) {
-          node.weight = weights.get(node.id)!;
-          weighted = true;
-        } else if (uniformNotes && layer.data.nodes[node.id]?.type !== 'tag') {
-          node.weight = 0;
-          weighted = true;
-        }
-      }
-    }
+    session.baseWeights.clear();
+    const weighted = this.applyWeights(session);
     this.paint(session);
     if ((restyled || weighted) && settings.layout !== 'mindmap') r.changed();
     this.styleLinks(session);
@@ -737,13 +729,48 @@ export class NativeGraphs {
     return result;
   }
 
+  private applyWeights(session: Session): boolean {
+    const model = this.owner.model, settings = this.settingsFor(session);
+    if (!model || !session.active || !session.base || !session.data || !session.resolved) return false;
+    if (settings.layout === 'mindmap') return false;
+    const r = session.renderer;
+    const current = new Set(r.nodes);
+    for (const node of session.baseWeights.keys()) if (!current.has(node)) session.baseWeights.delete(node);
+    const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
+      ? undefined
+      : computeTagWeights({
+          model,
+          base: session.base,
+          layered: session.data,
+          resolved: session.resolved,
+          expanded: new Set(settings.expanded),
+          mode: settings.tagSizeMode,
+          basis: settings.tagSizeBasis,
+        });
+    const uniformNotes = !settings.noteLinkSize;
+    let weighted = false;
+    for (const node of r.nodes) {
+      if (!session.baseWeights.has(node)) session.baseWeights.set(node, node.weight);
+      const baseWeight = session.baseWeights.get(node);
+      const isTag = session.data.nodes[node.id]?.type === 'tag';
+      const nextWeight = isTag
+        ? (weights ? (weights.get(node.id) ?? baseWeight) : baseWeight)
+        : (uniformNotes ? 0 : baseWeight);
+      if (node.weight !== nextWeight) {
+        node.weight = nextWeight;
+        weighted = true;
+      }
+    }
+    return weighted;
+  }
+
   private styleLinks(session: Session) {
     const r = session.renderer, current = new Set(r.links);
     for (const link of session.links.keys()) if (!current.has(link)) session.links.delete(link);
     for (const link of r.links) {
-      const key = edgeKey(link.source.id, link.target.id), saved = session.links.get(link);
+      const key = edgeKey(link.source.id, link.target.id), hasKind = session.kinds.has(key), saved = session.links.get(link);
       // Ordinary note links need no per-frame wrapper while Focus is inactive.
-      if (!session.focusIds && !session.kinds.has(key)) {
+      if (!session.focusIds && !hasKind) {
         if (saved) {
           link.render = saved.render;
           if (link.line && saved.texture) link.line.texture = saved.texture;
@@ -751,9 +778,26 @@ export class NativeGraphs {
         }
         continue;
       }
-      if (saved) continue;
-      const original = { render: link.render, texture: link.line?.texture };
+      if (saved) {
+        if (saved.typed === hasKind) continue;
+        link.render = saved.render;
+        if (link.line && saved.texture) link.line.texture = saved.texture;
+        session.links.delete(link);
+      }
+      const original: { render: () => void; texture?: Texture; typed: boolean } = { render: link.render, texture: link.line?.texture, typed: hasKind };
       session.links.set(link, original);
+      if (!hasKind) {
+        link.render = () => {
+          const ids = session.focusIds, center = session.focusNode;
+          const inFocus = !!ids && ids.has(link.source.id) && ids.has(link.target.id);
+          session.drawing = !ids ? undefined
+            : !inFocus ? FADED
+            : center && (link.source.id === center.id || link.target.id === center.id) ? center
+            : link.source;
+          try { original.render.call(link); } finally { session.drawing = undefined; }
+        };
+        continue;
+      }
       // A link keeps its endpoints, so build the key once instead of on every frame.
       link.render = () => {
         if (!original.texture && link.line) original.texture = link.line.texture;
@@ -1596,6 +1640,7 @@ export class NativeGraphs {
     if (s.renderer.onNodeClick === s.ownClick) s.renderer.onNodeClick = s.click;
     if (s.renderer.getHighlightNode === s.ownHighlight) s.renderer.getHighlightNode = s.hovered;
     for (const [node, render] of s.nodeRenders) node.render = render;
+    s.baseWeights.clear();
     for (const [link, original] of s.links) {
       link.render = original.render;
       if (link.line && original.texture) link.line.texture = original.texture;

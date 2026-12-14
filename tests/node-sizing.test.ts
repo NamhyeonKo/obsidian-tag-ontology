@@ -233,8 +233,24 @@ test('tagSizingLabels returns non-empty labels for ko and en', () => {
     assert.ok(labels.modeDesc.length > 0);
     assert.ok(labels.basisName.length > 0);
     assert.ok(labels.basisDesc.length > 0);
+    assert.ok(labels.noteLinkSizeName.length > 0);
+    assert.ok(labels.noteLinkSizeDesc.length > 0);
     for (const mode of TAG_SIZE_MODES) assert.ok(labels.modes[mode].length > 0);
     for (const basis of TAG_SIZE_BASES) assert.ok(labels.bases[basis].length > 0);
   }
   assert.notEqual(tagSizingLabels('ko').modeName, tagSizingLabels('en').modeName);
+  assert.notEqual(tagSizingLabels('ko').noteLinkSizeName, tagSizingLabels('en').noteLinkSizeName);
+});
+
+test('ignores note-to-note wikilinks when computing tag weights', () => {
+  const { model, base } = createFixture();
+  base.nodes['n1.md']!.links['n2.md'] = true;
+  base.nodes['n3.md']!.links['n5.md'] = true;
+  const expanded = new Set<string>();
+  const layer = buildLayer(base, model, { expanded, showNotes: true, showRelated: false });
+  const weights = computeTagWeights({
+    model, base, layered: layer.data, resolved: layer.resolved,
+    expanded, mode: 'cumulative', basis: 'tag+link',
+  });
+  assert.equal(weights.get('#ai'), 8);
 });

@@ -42,7 +42,7 @@ class Element {
   all(): Element[] { return [this, ...this.children.flatMap(c => c.all())]; }
 }
 class File {}
-type Controller = { readonly savedExpanded: string[]; attach(): void; refresh(redraw?: boolean): void; refreshLocale(): void; recolor(): void; renderPanel(): void; destroy(): void; mount(el: Element): void; unmount(el?: Element): void;
+type Controller = { readonly savedExpanded: string[]; attach(): void; refresh(redraw?: boolean): void; redraw2d(operation?: string): void; reweight2d(): void; repaint2d(): void; refreshLocale(): void; recolor(): void; renderPanel(): void; destroy(): void; mount(el: Element): void; unmount(el?: Element): void;
   graphMode(leaf: object): string; switchMode(leaf: object, mode: string): Promise<void>; activate(leaf: object | null): void;
   link(view: LinkedGraph): void; unlink(view: LinkedGraph): void; clickTag(tag: string, double: boolean, leaf?: object): void; expandAll(): void; collapseAll(): void;
   showNote(path: string): void; showGroup(tag: string, source?: ExplorerPanel): void; noteRenamed(from: string, to: string): void; explorer?: ExplorerPanel };
@@ -2780,4 +2780,98 @@ test('2D Focus fades note edges touching center when notes are unfocused, preven
   assert.equal(t.renderer.nodes.find(n => n.id === 'C.md')?.weight, 0);
   assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, undefined);
   assert.ok(t.renderer.changedCalls > changedBefore);
+});
+
+test('reweight2d and repaint2d update weights and focus without calling renderer.setData(), and styleLinks keeps ordinary note links lightweight', async () => {
+  const t = await setup({ focusMode: 'off', expanded: ['cs'] });
+  const origSetData = t.renderer.setData;
+  t.renderer.setData = (data: NativeData) => {
+    origSetData.call(t.renderer, data);
+    for (const node of t.renderer.nodes) {
+      if (node.id === '#cs') node.weight = 42;
+      if (node.id === 'A.md') node.weight = 7;
+    }
+  };
+  t.controller.attach();
+  const nodeOf = (id: string) => t.renderer.nodes.find(n => n.id === id)!;
+  assert.equal(nodeOf('#cs').weight, 42);
+  assert.equal(nodeOf('A.md').weight, 7);
+
+  let wrapperSetDataCalls = 0;
+  const attachedSetData = t.renderer.setData;
+  t.renderer.setData = (data: NativeData) => { wrapperSetDataCalls++; return attachedSetData.call(t.renderer, data); };
+
+  const forwardedBefore = t.forwarded.length;
+  const changedBefore = t.renderer.changedCalls;
+
+  // reweight2d applies custom tag sizing and noteLinkSize=false without calling setData().
+  t.owner.settings.tagSizeMode = 'cumulative';
+  t.owner.settings.tagSizeBasis = 'link';
+  t.owner.settings.noteLinkSize = false;
+  t.controller.reweight2d();
+  assert.equal(t.forwarded.length, forwardedBefore, 'reweight2d must not call original setData');
+  assert.equal(wrapperSetDataCalls, 0, 'reweight2d must not call renderer.setData');
+  assert.equal(nodeOf('#cs').weight, 2);
+  assert.equal(nodeOf('A.md').weight, 0);
+  assert.equal(t.renderer.changedCalls, changedBefore + 1);
+
+  // Calling reweight2d again with unchanged weights must not call changed().
+  t.controller.reweight2d();
+  assert.equal(t.renderer.changedCalls, changedBefore + 1);
+
+  // Returning to default tag sizing and noteLinkSize=true restores saved baseWeights.
+  t.owner.settings.tagSizeMode = 'visible';
+  t.owner.settings.tagSizeBasis = 'tag+link';
+  t.owner.settings.noteLinkSize = true;
+  t.controller.reweight2d();
+  assert.equal(t.forwarded.length, forwardedBefore);
+  assert.equal(wrapperSetDataCalls, 0);
+  assert.equal(nodeOf('#cs').weight, 42, 'restores original tag baseWeight');
+  assert.equal(nodeOf('A.md').weight, 7, 'restores original note baseWeight');
+  assert.equal(t.renderer.changedCalls, changedBefore + 2);
+
+  // Mindmap skips reweight2d without calling changed() or mutating mindmap weights.
+  t.layout('Mind map');
+  const forwardedMindmap = t.forwarded.length;
+  const changedMindmap = t.renderer.changedCalls;
+  t.owner.settings.tagSizeMode = 'cumulative';
+  t.controller.reweight2d();
+  assert.equal(t.forwarded.length, forwardedMindmap);
+  assert.equal(t.renderer.changedCalls, changedMindmap);
+
+  // Return to Force for repaint2d & styleLinks check.
+  t.layout('Force');
+  t.owner.settings.tagSizeMode = 'visible';
+  t.owner.settings.tagSizeBasis = 'tag+link';
+  t.controller.refresh();
+  nodeClick(t, '#cs');
+  const forwardedBeforeRepaint = t.forwarded.length;
+
+  // repaint2d updates focusMode without calling setData().
+  t.owner.settings.focusMode = 'direct+notes';
+  t.controller.repaint2d();
+  assert.equal(t.forwarded.length, forwardedBeforeRepaint, 'repaint2d must not call setData');
+  const noteToNote = t.renderer.links.find(l => l.source.id === 'A.md' && l.target.id === 'B.md')!;
+  const tagEdge = t.renderer.links.find(l => l.source.id === '#cs' && l.target.id === '#ml')!;
+
+  // Ordinary note links keep user's fShowArrow untouched even when fShowArrow changes between renders.
+  t.renderer.fShowArrow = false;
+  noteToNote.render();
+  assert.equal(noteToNote.arrows, false);
+  t.renderer.fShowArrow = true;
+  noteToNote.render();
+  assert.equal(noteToNote.arrows, true);
+  // Under direct+notes around #cs (collapsed except cs -> ml), A.md->B.md is faded while #cs->#ml is bright (#cs center).
+  assert.notEqual(noteToNote.seen, null);
+  assert.notEqual(noteToNote.seen, nodeOf('#cs'));
+  tagEdge.render();
+  assert.equal(tagEdge.seen, nodeOf('#cs'));
+
+  // Transitioning a link from ordinary to ontology kind (e.g. expanding ml reveals #ml -> #DL) re-wraps properly.
+  t.owner.settings.expanded = ['cs', 'ml'];
+  t.controller.refresh();
+  t.renderer.fShowArrow = false;
+  const broaderEdge = t.renderer.links.find(l => l.source.id === '#ml' && l.target.id === '#DL')!;
+  broaderEdge.render();
+  assert.equal(broaderEdge.arrows, true, 'broader edge gets full ontology wrapper with arrow override');
 });

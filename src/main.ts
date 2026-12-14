@@ -365,14 +365,14 @@ export default class TagOntologyPlugin extends Plugin {
     if (!Number.isInteger(depth) || depth < 0 || depth >= palette.length || !/^#[0-9a-f]{6}$/i.test(color) || palette[depth] === color) return;
     const next = [...palette]; next[depth] = color;
     Object.assign(this.settings, editPalette(this.settings, next));
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async choosePalette(key: string): Promise<void> {
     const change = paletteChoice(this.settings, key);
     if (!change) return;
     Object.assign(this.settings, change);
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async resizePalette(delta: 1 | -1): Promise<void> {
@@ -380,14 +380,14 @@ export default class TagOntologyPlugin extends Plugin {
     const change = resizedPalette(this.settings, delta);
     if (!change) return;
     Object.assign(this.settings, change);
-    await this.saveSettings();
+    await this.saveSettings(true, false);
   }
 
   async savePaletteAs(name: string): Promise<void> {
     const previous = { key: this.settings.hierarchyPalettePreset, working: [...this.settings.customHierarchyPalette], source: this.settings.workingPaletteSource };
     const change = namedPalette(this.settings, name), savedName = change.savedHierarchyPalettes.at(-1)!.name;
     Object.assign(this.settings, change);
-    try { await this.saveSettings(); }
+    try { await this.saveSettings(true, false); }
     catch (error) {
       this.settings.savedHierarchyPalettes = this.settings.savedHierarchyPalettes.filter(palette => palette.name !== savedName);
       if (this.settings.hierarchyPalettePreset === change.hierarchyPalettePreset) this.settings.hierarchyPalettePreset = previous.key;
@@ -406,7 +406,7 @@ export default class TagOntologyPlugin extends Plugin {
     const change = deletedPalette(this.settings, name);
     if (!change) return;
     Object.assign(this.settings, change);
-    try { await this.saveSettings(); }
+    try { await this.saveSettings(true, false); }
     catch (error) {
       const replaced = this.settings.savedHierarchyPalettes.some(palette => palette.name.toLowerCase() === name.toLowerCase());
       if (!replaced) {
@@ -437,11 +437,11 @@ export default class TagOntologyPlugin extends Plugin {
     if (notify && prev !== next) this.native.refreshLocale();
   }
 
-  async saveSettings(refreshViews = true): Promise<void> {
+  async saveSettings(refreshViews = true, reloadModel = true): Promise<void> {
     this.settings = sanitizeSettings(this.settings, this.app.vault.configDir);
     this.applyLocale();
     await this.saveState();
-    if (refreshViews) await this.refreshViews({ notify: true, linked: 'settings' });
+    if (refreshViews) await this.refreshViews({ notify: true, linked: 'settings', reloadModel });
     this.settingsTab?.syncPaletteControls();
   }
 
@@ -492,18 +492,18 @@ export default class TagOntologyPlugin extends Plugin {
     this.refreshTimer = window.setTimeout(() => {
       this.refreshTimer = undefined;
       const redraw = this.redraw; this.redraw = false;
-      void this.refreshViews({ redraw });
+      void this.refreshViews({ redraw, reloadModel: redraw });
     }, 300);
   }
 
-  private async refreshViews({ redraw = true, notify = false, linked = 'refresh' } = {}): Promise<void> {
+  private async refreshViews({ redraw = true, reloadModel = true, notify = false, linked = 'refresh' } = {}): Promise<void> {
     if (this.disposed) return;
     // With the 3D view off, its tabs close, so the workspace doesn't bring them back (and load three.js) on the next start.
     if (!this.settings.enable3d) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_3D)) leaf.detach();
     if (!this.settings.enableExplorer) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_EXPLORER)) leaf.detach();
     try {
-      if (redraw || !this.model || !this.raw || this.error !== undefined) await this.loadModel();
-      else this.buildModel();
+      if (reloadModel || !this.model || !this.raw || this.error !== undefined) await this.loadModel();
+      else if (!redraw) this.buildModel();
       if (!this.disposed) {
         if (redraw && !this.settings.tagColor) this.accent = this.readAccent();
         this.native.refresh(redraw, linked);
@@ -713,7 +713,7 @@ class OntologySettingsTab extends PluginSettingTab {
     if (key === 'colorMode') {
       if (value !== 'default' && value !== 'single' && value !== 'depth') return;
       Object.assign(this.owner.settings, { customColors: value !== 'default', hierarchyColors: value === 'depth' });
-      await this.owner.saveSettings();
+      await this.owner.saveSettings(true, false);
       if (requireApiVersion('1.13.0')) this.update(); else this.renderLegacy();
       return;
     }
@@ -722,7 +722,7 @@ class OntologySettingsTab extends PluginSettingTab {
       return;
     }
     this.owner.settings = sanitizeSettings({ ...this.owner.settings, [key]: value }, this.app.vault.configDir);
-    await this.owner.saveSettings(key !== 'language');
+    await this.owner.saveSettings(key !== 'language', false);
     if (key === 'language') {
       if (requireApiVersion('1.13.0')) this.update(); else this.renderLegacy();
       return;

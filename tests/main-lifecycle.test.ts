@@ -1606,3 +1606,51 @@ test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings r
   assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
   assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 });
+
+test('display-only setting changes redraw views without reloading the dictionary or rescanning notes, while dictionaryPath reloads', async () => {
+  const t = await setup();
+  let noteScans = 0;
+  const origGetMarkdownFiles = t.vault.getMarkdownFiles;
+  t.vault.getMarkdownFiles = () => { noteScans++; return origGetMarkdownFiles(); };
+  t.ready(); await settle();
+  const tab = t.settingTabs[0] as { setControlValue(key: string, value: unknown): Promise<void> };
+  const modelBefore = t.plugin.model;
+  const readsAfterStartup = t.reads();
+  const scansAfterStartup = noteScans;
+  assert.ok(modelBefore);
+  assert.equal(readsAfterStartup, 1);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('focusMode', 'neighbors');
+  assert.equal(t.reads(), readsAfterStartup, 'focusMode change does not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'focusMode change does not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'focusMode change keeps existing model');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.plugin.native.calls.length = 0;
+  await tab.setControlValue('tagSizeMode', 'cumulative');
+  assert.equal(t.reads(), readsAfterStartup, 'tagSizeMode change does not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'tagSizeMode change does not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'tagSizeMode change keeps existing model');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+
+  await t.plugin.choosePalette('ocean');
+  await t.plugin.setPaletteColor(0, '#112233');
+  assert.equal(t.reads(), readsAfterStartup, 'palette changes do not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'palette changes do not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'palette changes keep existing model');
+
+  t.vault.existing.add('Other.json');
+  t.vault.files.set('Other.json', JSON.stringify({ other: { description: 'Other', broader: [] } }));
+  await tab.setControlValue('dictionaryPath', 'Other.json');
+  assert.equal(t.reads(), readsAfterStartup + 1, 'dictionaryPath change reloads dictionary');
+  assert.equal(noteScans, scansAfterStartup + 1, 'dictionaryPath change rebuilds model with note scan');
+  assert.notEqual(t.plugin.model, modelBefore);
+  assert.deepEqual(t.plugin.model!.roots, ['other']);
+
+  await t.plugin.resetDictionaryPath();
+  assert.equal(t.reads(), readsAfterStartup + 2, 'resetDictionaryPath reloads dictionary');
+  assert.deepEqual(t.plugin.model!.roots, ['root']);
+});

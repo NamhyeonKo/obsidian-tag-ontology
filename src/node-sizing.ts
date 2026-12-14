@@ -30,29 +30,43 @@ export interface TagSizingLabels {
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
 
-function buildAdjacency(data: NativeData): Map<string, Set<string>> {
+function tagAdjacency(data: NativeData): Map<string, Set<string>> {
   const neighbors = new Map<string, Set<string>>();
-  for (const id of Object.keys(data.nodes)) neighbors.set(id, new Set());
   for (const [id, node] of Object.entries(data.nodes)) {
+    if (node.type === 'tag') neighbors.set(id, new Set());
+  }
+  for (const [id, node] of Object.entries(data.nodes)) {
+    const isTag = node.type === 'tag';
     for (const [target, active] of Object.entries(node.links)) {
-      if (!active || target === id || !Object.hasOwn(data.nodes, target)) continue;
-      neighbors.get(id)!.add(target);
-      neighbors.get(target)!.add(id);
+      if (!active || target === id) continue;
+      if (isTag) {
+        if (!Object.hasOwn(data.nodes, target)) continue;
+        neighbors.get(id)!.add(target);
+        neighbors.get(target)?.add(id);
+      } else {
+        neighbors.get(target)?.add(id);
+      }
     }
   }
   return neighbors;
 }
 
 function directNotesByTag(base: NativeData): Map<string, Set<string>> {
-  const adj = buildAdjacency(base);
   const byTag = new Map<string, Set<string>>();
   for (const [id, node] of Object.entries(base.nodes)) {
-    if (node.type !== 'tag') continue;
-    const notes = new Set<string>();
-    for (const neighbor of adj.get(id) ?? EMPTY_SET) {
-      if (base.nodes[neighbor]?.type !== 'tag') notes.add(neighbor);
+    if (node.type === 'tag') byTag.set(id, new Set());
+  }
+  for (const [id, node] of Object.entries(base.nodes)) {
+    const isTag = node.type === 'tag';
+    for (const [target, active] of Object.entries(node.links)) {
+      if (!active || target === id) continue;
+      if (isTag) {
+        const targetNode = base.nodes[target];
+        if (targetNode && targetNode.type !== 'tag') byTag.get(id)!.add(target);
+      } else {
+        byTag.get(target)?.add(id);
+      }
     }
-    byTag.set(id, notes);
   }
   return byTag;
 }
@@ -77,7 +91,7 @@ function unionNoteCount(
  */
 export function computeTagWeights(input: TagWeightInput): Map<string, number> {
   const { model, base, layered, resolved, expanded, mode, basis } = input;
-  const layeredAdj = buildAdjacency(layered);
+  const layeredAdj = tagAdjacency(layered);
   const directNotes = mode === 'visible' || basis === 'tag' ? undefined : directNotesByTag(base);
   const weights = new Map<string, number>();
 
