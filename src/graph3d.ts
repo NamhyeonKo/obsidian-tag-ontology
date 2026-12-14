@@ -9,6 +9,7 @@ import type TagOntologyPlugin from './main.ts';
 import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { Controls3D, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
+import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
 
 export const VIEW_3D = 'tag-ontology-3d';
 
@@ -27,7 +28,7 @@ export class Graph3DView extends ItemView {
 }
 
 interface Node3D {
-  id: string; type: string; tag?: string; name: string; degree: number; radius: number;
+  id: string; type: string; tag?: string; name: string; degree: number; weight: number; radius: number;
   x?: number; y?: number; z?: number; fx?: number; fy?: number; fz?: number;
   dot?: Mesh<SphereGeometry, MeshBasicMaterial>; label?: SpriteText;
 }
@@ -64,8 +65,8 @@ const mix = (from: string, to: string, share: number) => '#' + [1, 3, 5].map(at 
   const a = parseInt(from.slice(at, at + 2), 16), b = parseInt(to.slice(at, at + 2), 16);
   return Math.round(a + (b - a) * share).toString(16).padStart(2, '0');
 }).join('');
-// Like 2D, a node grows a little with its links.
-const radiusOf = (degree: number, nodeSize: number) => (1.4 + Math.sqrt(degree) * 0.3) * nodeSize;
+// Like 2D, a node grows a little with its weight (visible degree by default).
+const radiusOf = (weight: number, nodeSize: number) => (1.4 + Math.sqrt(weight) * 0.3) * nodeSize;
 
 // The tag hierarchy in three dimensions. It layers the same shared state as the 2D graph, through NativeGraphs.
 export class Graph3DCanvas extends Component implements LinkedGraph {
@@ -330,6 +331,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
 
   draw(operation: string) {
     this.syncModes();
+    this.controlsPanel?.sync();
     if (!this.isVisible()) { this.pendingDraw = this.pendingDraw === 'refresh' || operation === 'refresh' ? 'refresh' : operation; return; }
     const graph = this.graph, model = this.owner.model, settings = this.owner.settings;
     if (!graph || !this.status) return;
@@ -345,6 +347,17 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const searched = applySearchFilter(this.base, filters.search);
     const layer = this.layer = buildLayer(searched, model, { expanded: new Set(settings.expanded), showNotes: settings.showNotes, showRelated: settings.showRelated });
     const filtered = filters.orphans ? layer.data : removeOrphans(layer.data);
+    const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
+      ? undefined
+      : computeTagWeights({
+          model,
+          base: searched,
+          layered: filtered,
+          resolved: layer.resolved,
+          expanded: new Set(settings.expanded),
+          mode: settings.tagSizeMode,
+          basis: settings.tagSizeBasis,
+        });
     const data = filtered.nodes, degree = new Map<string, number>(), next = new Map<string, Node3D>(), fresh: Node3D[] = [];
     const links: Link3D[] = [];
     for (const [id, node] of Object.entries(data)) for (const target of Object.keys(node.links)) {
@@ -352,13 +365,18 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       links.push({ source: id, target, kind: layer.kinds.get(edgeKey(id, target)) ?? 'note' });
       degree.set(id, (degree.get(id) ?? 0) + 1); degree.set(target, (degree.get(target) ?? 0) + 1);
     }
+    let resized = false;
     for (const [id, node] of Object.entries(data)) {
       // Keeping a node's object keeps its position, so expanding moves notes over to the child tags instead of starting over.
-      const kept = this.nodes.get(id), item: Node3D = kept ?? { id, type: node.type, name: '', degree: 0, radius: 0 };
+      const kept = this.nodes.get(id), item: Node3D = kept ?? { id, type: node.type, name: '', degree: 0, weight: 0, radius: 0 };
       if (!kept) fresh.push(item);
       item.type = node.type; item.tag = layer.resolved.tagOf.get(id);
       item.name = node.type === 'tag' ? id : basename(id);
-      item.degree = degree.get(id) ?? 0; item.radius = radiusOf(item.degree, display.nodeSize);
+      item.degree = degree.get(id) ?? 0;
+      item.weight = node.type === 'tag' ? (weights?.get(id) ?? item.degree) : (settings.noteLinkSize ? item.degree : 0);
+      const nextRadius = radiusOf(item.weight, display.nodeSize);
+      if (kept && Math.abs(item.radius - nextRadius) > 1e-9) resized = true;
+      item.radius = nextRadius;
       this.size(item);
       next.set(id, item);
     }
@@ -385,6 +403,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     // the layout up and rebuild every line, so an edit that changes nothing it draws leaves it still, as 2D does.
     const shape = JSON.stringify([[...next.keys()], links.map(link => [link.source, link.target, link.kind])]);
     if (shape !== this.shape) { this.shape = shape; this.links = links; graph.graphData({ nodes: [...next.values()], links }); this.buildDots(); this.buildLinks(); }
+    else if (resized) { this.dotsDirty = true; this.linksDirty = true; this.labelsDirty = true; this.placeDots(true); this.placeLinks(); }
     if (operation.startsWith('expand:')) this.moved = true;
     this.paint();
     this.syncStatus();
@@ -924,20 +943,29 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private apply3d(change: Sync3dChange, syncControls = false) {
     if (syncControls) this.controlsPanel?.sync();
     if (!this.isVisible()) {
-      if (change === 'filters' || change === 'reset') this.pendingDraw = this.pendingDraw === 'refresh' ? 'refresh' : 'settings';
+      if (change === 'filters' || change === 'tagSizing' || change === 'displayReset' || change === 'reset') {
+        this.pendingDraw = this.pendingDraw === 'refresh' ? 'refresh' : 'settings';
+      }
       if (change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.dotsDirty = true;
       if (change === 'fade' || change === 'labels' || change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.labelsDirty = true;
-      if (change !== 'filters' && change !== 'fade' && change !== 'labels') this.pendingSync3d.add(change);
+      if (change !== 'filters' && change !== 'fade' && change !== 'labels' && change !== 'tagSizing') this.pendingSync3d.add(change);
+      if (!syncControls && (change === 'tagSizing' || change === 'displayReset' || change === 'reset')) this.owner.native.redraw2d?.('settings');
       return;
     }
     if (change === 'filters') { this.draw('settings'); return; }
+    if (change === 'tagSizing') {
+      this.draw('settings');
+      if (!syncControls) this.owner.native.redraw2d?.('settings');
+      return;
+    }
     if (change === 'forces') { this.applyForces(); this.graph?.d3ReheatSimulation(); return; }
     if (change === 'dragTension') { this.syncDragMode(); return; }
     if (change === 'displayReset') {
-      this.applyNodeSize();
+      this.draw('settings');
       this.buildLinks();
       this.colorLinks();
       this.labelsDirty = true;
+      if (!syncControls) this.owner.native.redraw2d?.('settings');
       return;
     }
     if (change === 'reset') {
@@ -949,6 +977,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       this.syncDragMode();
       this.applyForces();
       this.graph?.d3ReheatSimulation();
+      if (!syncControls) this.owner.native.redraw2d?.('settings');
       return;
     }
     if (change === 'fade' || change === 'labels') this.labelsDirty = true;
@@ -973,7 +1002,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private applyNodeSize() {
     const nodeSize = this.displaySettings.nodeSize;
     for (const item of this.nodes.values()) {
-      item.radius = radiusOf(item.degree, nodeSize);
+      item.radius = radiusOf(item.weight, nodeSize);
       this.size(item);
     }
     this.dotsDirty = true;

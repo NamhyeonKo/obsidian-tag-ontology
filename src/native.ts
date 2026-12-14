@@ -7,6 +7,7 @@ import { ExplorerCanvas } from './explorer.ts';
 import { ItemView, Modal, Notice, TFile, setIcon, setTooltip, type App, type WorkspaceLeaf } from 'obsidian';
 import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
+import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
 import { TagSuggest } from './search.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
 import { TAKE_OUT, buildLayer, edgeKey, focusIds, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
@@ -26,7 +27,7 @@ interface NativeRenderer {
   getHighlightNode: () => unknown;
   worker: { postMessage: (message: Record<string, unknown>) => void };
   workerResults: unknown;
-  nodes: { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; render?: () => void; getSize?: () => number }[];
+  nodes: { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; weight?: number; render?: () => void; getSize?: () => number }[];
   links: NativeLink[];
 }
 type RendererNode = NativeRenderer['nodes'][number];
@@ -475,6 +476,11 @@ export class NativeGraphs {
     }
   }
 
+  // Redraw open 2D sessions when a 3D control changes shared sizing settings.
+  redraw2d(operation = 'settings') {
+    for (const session of this.sessions.values()) this.render(session, operation);
+  }
+
   // Forward a 3D settings panel change to every other open 3D view.
   sync3d(source: LinkedGraph, change: Sync3dChange) {
     for (const view of this.linked) {
@@ -654,8 +660,35 @@ export class NativeGraphs {
     };
     let result: unknown;
     try { result = session.original.call(r, layer.data); } finally { worker.postMessage = post; }
+    let weighted = false;
+    if (settings.layout !== 'mindmap') {
+      const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
+        ? undefined
+        : computeTagWeights({
+            model,
+            base: session.base,
+            layered: layer.data,
+            resolved: layer.resolved,
+            expanded: new Set(settings.expanded),
+            mode: settings.tagSizeMode,
+            basis: settings.tagSizeBasis,
+          });
+      const uniformNotes = !settings.noteLinkSize;
+      if (weights || uniformNotes) {
+        for (const node of r.nodes) {
+          const weight = weights?.get(node.id);
+          if (weight !== undefined) {
+            node.weight = weight;
+            weighted = true;
+          } else if (uniformNotes && layer.data.nodes[node.id]?.type !== 'tag') {
+            node.weight = 0;
+            weighted = true;
+          }
+        }
+      }
+    }
     this.paint(session);
-    if (restyled && settings.layout !== 'mindmap') r.changed();
+    if ((restyled || weighted) && settings.layout !== 'mindmap') r.changed();
     this.styleLinks(session);
     this.styleNodes(session);
     // Native updates (metadata changes, file opens) re-enter here; refitting on them would discard the user's zoom.

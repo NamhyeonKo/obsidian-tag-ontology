@@ -19,11 +19,25 @@ test('defaults to tow/ and treats only the legacy root default as unchosen', () 
   assert.equal(sanitizeSettings({ locationNoticeShown: 'yes' }, '.obsidian').locationNoticeShown, false);
 });
 
-test('plugin settings are the view settings plus the two Obsidian-only fields', () => {
+test('plugin settings are the view settings plus the Obsidian-only fields', () => {
   const legacy = { highlightColor: '#8b6cef', tagColor: '#8b6cef', layout: 'radial', customHierarchyPalette: ['#112233'],
     dictionaryPath: 'Tag-Dictionary.json', locationNoticeShown: true };
   assert.deepEqual(sanitizeSettings(legacy, '.obsidian'),
-    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true });
-  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false });
+    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true,
+      tagSizeMode: 'visible', tagSizeBasis: 'tag+link' });
+  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false,
+    tagSizeMode: 'visible', tagSizeBasis: 'tag+link' });
   assert.deepEqual(sanitizeSettings(null, '.obsidian'), DEFAULT_SETTINGS);
+});
+
+test('sanitizes tagSizeMode and tagSizeBasis with defaults', () => {
+  assert.equal(DEFAULT_SETTINGS.tagSizeMode, 'visible');
+  assert.equal(DEFAULT_SETTINGS.tagSizeBasis, 'tag+link');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'cumulative', tagSizeBasis: 'link' }, '.obsidian').tagSizeMode, 'cumulative');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'cumulative', tagSizeBasis: 'link' }, '.obsidian').tagSizeBasis, 'link');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag' }, '.obsidian').tagSizeMode, 'expanded');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag' }, '.obsidian').tagSizeBasis, 'tag');
+  const invalid = sanitizeSettings({ tagSizeMode: 'invalid', tagSizeBasis: 123 }, '.obsidian');
+  assert.equal(invalid.tagSizeMode, 'visible');
+  assert.equal(invalid.tagSizeBasis, 'tag+link');
 });

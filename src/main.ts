@@ -7,6 +7,7 @@ import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLD
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
+import { tagSizingLabels } from './node-sizing.ts';
 
 export type { Settings } from './settings.ts';
 
@@ -607,10 +608,15 @@ class OntologySettingsTab extends PluginSettingTab {
     return { auto: t('settings.general.language.auto'), ...LOCALE_LABELS };
   }
 
+  private graphHeading(): string {
+    return getLocale() === 'ko' ? '그래프' : 'Graph';
+  }
+
   // Obsidian 1.13+ renders these declaratively and indexes them for settings search.
   getSettingDefinitions(): SettingDefinitionItem[] {
     const custom = () => this.owner.settings.customColors;
     const palette = () => custom() && this.owner.settings.hierarchyColors;
+    const sizing = tagSizingLabels();
     return [
       { type: 'group', heading: t('settings.general.heading'), items: [
         { name: t('settings.general.language.name'), desc: t('settings.general.language.desc'),
@@ -638,6 +644,11 @@ class OntologySettingsTab extends PluginSettingTab {
           control: { type: 'toggle', key: 'focusDescendants', defaultValue: DEFAULT_SETTINGS.focusDescendants } },
         { name: t('settings.focus.notes.name'), desc: t('settings.focus.notes.desc'), visible: () => this.owner.settings.focus,
           control: { type: 'toggle', key: 'focusNotes', defaultValue: DEFAULT_SETTINGS.focusNotes } },
+      ] },
+      { type: 'group', heading: this.graphHeading(), items: [
+        { name: sizing.modeName, desc: sizing.modeDesc, control: { type: 'dropdown', key: 'tagSizeMode', defaultValue: DEFAULT_SETTINGS.tagSizeMode, options: sizing.modes } },
+        { name: sizing.basisName, desc: sizing.basisDesc, control: { type: 'dropdown', key: 'tagSizeBasis', defaultValue: DEFAULT_SETTINGS.tagSizeBasis, options: sizing.bases } },
+        { name: sizing.noteLinkSizeName, desc: sizing.noteLinkSizeDesc, control: { type: 'toggle', key: 'noteLinkSize', defaultValue: DEFAULT_SETTINGS.noteLinkSize } },
       ] },
       { type: 'group', heading: t('settings.views.heading'), items: [
         { name: t('settings.views.tree.name'), desc: t('settings.views.tree.desc'), control: { type: 'toggle', key: 'enableTree', defaultValue: DEFAULT_SETTINGS.enableTree } },
@@ -868,6 +879,20 @@ class OntologySettingsTab extends PluginSettingTab {
       }));
     }
     for (const setting of scope) setting.settingEl.toggle(this.owner.settings.focus);
+    const sizing = tagSizingLabels();
+    new Setting(containerEl).setName(this.graphHeading()).setHeading();
+    for (const [key, name, desc, options] of [
+      ['tagSizeMode', sizing.modeName, sizing.modeDesc, sizing.modes],
+      ['tagSizeBasis', sizing.basisName, sizing.basisDesc, sizing.bases],
+    ] as const) {
+      new Setting(containerEl).setName(name).setDesc(desc).addDropdown((dropdown) => {
+        for (const [optKey, label] of Object.entries(options)) dropdown.addOption(optKey, label);
+        dropdown.setValue(this.owner.settings[key]).onChange(value => this.setControlValue(key, value));
+      });
+    }
+    new Setting(containerEl).setName(sizing.noteLinkSizeName).setDesc(sizing.noteLinkSizeDesc).addToggle((toggle) => {
+      toggle.setValue(this.owner.settings.noteLinkSize).onChange(value => this.setControlValue('noteLinkSize', value));
+    });
     new Setting(containerEl).setName(t('settings.views.heading')).setHeading();
     for (const [key, nameKey, descKey] of [
       ['enableTree', 'settings.views.tree.name', 'settings.views.tree.desc'],

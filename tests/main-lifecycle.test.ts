@@ -5,6 +5,7 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology, isIncludedNote } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
+import * as nodeSizing from '../src/node-sizing.ts';
 import * as view from 'tag-ontology/view';
 import * as palettes from '../src/palettes.ts';
 import * as coreModule from 'tag-ontology';
@@ -221,6 +222,7 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
       : specifier === 'tag-ontology/view' ? { ...view }
       : specifier === './palettes.ts' ? { ...palettes }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology' ? { ...coreModule }
       : specifier === './graph3d.ts' ? { VIEW_3D: 'tag-ontology-3d', Graph3DView: class {} }
       : specifier === './explorer.ts' ? { VIEW_EXPLORER: 'tag-ontology-explorer', ExplorerView: class {} }
@@ -1327,6 +1329,7 @@ test('modern and legacy settings keep the same sections, order and conditional v
     'Palette', 'Level colors', 'My palettes', 'Color for tags outside the hierarchy', 'Colored sidebar titles',
     'Sidebar', 'Tag lists',
     'Focus', 'Keep the selected tag focused', 'Its descendants', 'Include notes',
+    'Graph', 'Tag size mode', 'Tag size basis',
     'Additional views', 'Enable vertical tree', 'Enable horizontal tree', 'Enable 3D view (beta)', 'Enable ontology explorer (beta)'];
   for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) for (const focus of [true, false]) {
     Object.assign(t.plugin.settings, { customColors, hierarchyColors, focus });
@@ -1339,7 +1342,7 @@ test('modern and legacy settings keep the same sections, order and conditional v
     const legacy = t.settingRows.filter(row => !row.settingEl.hidden && !/^\d+$/.test(row.name)).map(row => row.name);
     assert.deepEqual(legacy, modern, JSON.stringify({ customColors, hierarchyColors, focus }));
     if (customColors && hierarchyColors && focus) assert.deepEqual(modern, expected);
-    assert.deepEqual(t.settingRows.filter(row => row.heading).map(row => row.name), ['General', 'Dictionary', 'Colors', 'Sidebar', 'Focus', 'Additional views']);
+    assert.deepEqual(t.settingRows.filter(row => row.heading).map(row => row.name), ['General', 'Dictionary', 'Colors', 'Sidebar', 'Focus', 'Graph', 'Additional views']);
   }
 });
 
@@ -1538,4 +1541,32 @@ test('legacySettings re-renders on language switch and palette modals localize u
   } finally {
     view.setLocale('en');
   }
+});
+
+test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings refresh', async () => {
+  const t = await setup(); await t.loaded;
+  const tab = t.settingTabs[0] as { getSettingDefinitions(): SettingDefinitionItem[]; setControlValue(key: string, value: unknown): Promise<void>; display(): void };
+
+  const graphGroup = tab.getSettingDefinitions().find(def => (def as SettingDefinitionGroup).heading === 'Graph') as SettingDefinitionGroup | undefined;
+  assert.ok(graphGroup);
+  assert.deepEqual([...graphGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['tagSizeMode', 'tagSizeBasis']);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('tagSizeMode', 'cumulative');
+  assert.equal(t.plugin.settings.tagSizeMode, 'cumulative');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.legacySettings();
+  t.settingRows.length = 0;
+  tab.display();
+  const basisRow = t.settingRows.find(row => row.name === 'Tag size basis')!;
+  assert.equal(basisRow.dropdownValue, 'tag+link');
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await basisRow.dropdownChanged!('link');
+  assert.equal(t.plugin.settings.tagSizeBasis, 'link');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 });

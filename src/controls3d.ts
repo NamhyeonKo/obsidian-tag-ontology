@@ -1,8 +1,9 @@
 import { Setting, debounce, setIcon, setTooltip, type Debouncer } from 'obsidian';
 import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, t, type Forces, type StringMessageKey } from 'tag-ontology/view';
 import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
+import { tagSizingLabels, type TagSizeBasis, type TagSizeMode } from './node-sizing.ts';
 
-export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'reset';
+export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'tagSizing' | 'reset';
 export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;
 type SectionKey = 'filters' | 'display' | 'forces';
 type FilterToggleKey = 'attachments' | 'existingOnly' | 'orphans';
@@ -82,6 +83,9 @@ export class Controls3D {
       this.owner.settings.display3d = { ...DEFAULT_SETTINGS.display3d };
       this.owner.settings.perspectiveLabels = DEFAULT_SETTINGS.perspectiveLabels;
       this.owner.settings.labelSize = DEFAULT_SETTINGS.labelSize;
+      this.owner.settings.tagSizeMode = DEFAULT_SETTINGS.tagSizeMode;
+      this.owner.settings.tagSizeBasis = DEFAULT_SETTINGS.tagSizeBasis;
+      this.owner.settings.noteLinkSize = DEFAULT_SETTINGS.noteLinkSize;
     }
     if (section === 'forces' || section === 'all') {
       this.owner.settings.forces3d = { ...DEFAULT_SETTINGS.forces3d };
@@ -131,20 +135,28 @@ export class Controls3D {
       return body;
     };
 
+    const addToggleText = (
+      parent: HTMLElement,
+      name: string,
+      tooltip: string,
+      get: () => boolean,
+      set: (value: boolean) => void,
+    ) => {
+      const row = new Setting(parent).setName(name).addToggle(c => {
+        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
+        this.syncs.push(() => { c.setValue(get()); });
+      });
+      row.settingEl.addClass('mod-toggle');
+      setTooltip(row.nameEl, tooltip);
+    };
+
     const addToggle = (
       parent: HTMLElement,
       nameKey: StringMessageKey,
       tooltipKey: StringMessageKey,
       get: () => boolean,
       set: (value: boolean) => void,
-    ) => {
-      const row = new Setting(parent).setName(t(nameKey)).addToggle(c => {
-        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
-        this.syncs.push(() => { c.setValue(get()); });
-      });
-      row.settingEl.addClass('mod-toggle');
-      setTooltip(row.nameEl, t(tooltipKey));
-    };
+    ) => addToggleText(parent, t(nameKey), t(tooltipKey), get, set);
 
     const addSlider = (
       parent: HTMLElement,
@@ -160,6 +172,22 @@ export class Controls3D {
         this.syncs.push(() => { c.setValue(get()); });
       });
       row.settingEl.addClass('mod-slider');
+    };
+
+    const addDropdown = (
+      parent: HTMLElement,
+      name: string,
+      tooltip: string,
+      options: Record<string, string>,
+      get: () => string,
+      set: (value: string) => void,
+    ) => {
+      const row = new Setting(parent).setName(name).addDropdown(c => {
+        for (const [key, label] of Object.entries(options)) c.addOption(key, label);
+        c.setValue(get()).onChange(value => { if (value !== get()) set(value); });
+        this.syncs.push(() => { c.setValue(get()); });
+      });
+      setTooltip(row.nameEl, tooltip);
     };
 
     const addReset = (parent: HTMLElement, action: () => void) => {
@@ -238,6 +266,42 @@ export class Controls3D {
         this.owner.settings.labelSize = value;
         this.callbacks.onDisplay('labels');
         this.debouncedSave();
+      },
+    );
+    const sizing = tagSizingLabels();
+    addDropdown(
+      display,
+      sizing.modeName,
+      sizing.modeDesc,
+      sizing.modes,
+      () => this.owner.settings.tagSizeMode,
+      value => {
+        this.owner.settings.tagSizeMode = value as TagSizeMode;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    addDropdown(
+      display,
+      sizing.basisName,
+      sizing.basisDesc,
+      sizing.bases,
+      () => this.owner.settings.tagSizeBasis,
+      value => {
+        this.owner.settings.tagSizeBasis = value as TagSizeBasis;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    addToggleText(
+      display,
+      sizing.noteLinkSizeName,
+      sizing.noteLinkSizeDesc,
+      () => this.owner.settings.noteLinkSize,
+      value => {
+        this.owner.settings.noteLinkSize = value;
+        this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
       },
     );
     addReset(display, () => this.resetDefaults('display'));

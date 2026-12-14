@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { Ontology } from 'tag-ontology';
 import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
+import * as nodeSizing from '../src/node-sizing.ts';
 
-interface Node { id: string; x: number; y: number; z: number; radius: number }
+interface Node { id: string; x: number; y: number; z: number; degree?: number; weight?: number; radius: number }
 interface Renderer {
   three: typeof THREE; graph: { scene(): THREE.Scene; pauseAnimation(): void; graphData?(data: unknown): void }; nodes: Map<string, Node>;
   status?: { setText(text: string): void };
@@ -31,6 +32,7 @@ async function setup(owner: object = {}) {
       : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [name, value] of Object.entries(exports)) this.setExport(name, value); }, { context });
@@ -156,6 +158,7 @@ async function openCanvas(opts: {
   const control = (name: string) => {
     const api = {
       setPlaceholder() { return api; },
+      addOption() { return api; },
       setValue(value: unknown) { toggleValues.set(name, value); return api; },
       setLimits() { return api; }, setInstant() { return api; },
       onChange(fn: (value: unknown) => void) { toggles.set(name, fn); return api; },
@@ -175,6 +178,7 @@ async function openCanvas(opts: {
       addSearch(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name || 'search')); return this; }
       addToggle(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
       addSlider(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
+      addDropdown(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
       addButton(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
     },
     debounce: (fn: () => void) => Object.assign(() => fn(), { cancel() {}, run() {} }),
@@ -186,6 +190,7 @@ async function openCanvas(opts: {
   await controlsModule.link(specifier => {
     const exports = specifier === 'obsidian' ? obsidianExports
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
@@ -198,6 +203,7 @@ async function openCanvas(opts: {
       : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
     return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
@@ -1096,5 +1102,142 @@ test('Display section reset avoids reheating simulation, background arrows+nodeS
   canvas.setVisible(true);
   assert.equal(canvas.arrows.count, 1, 'queued arrows applies on show');
   assert.ok(Math.abs(node.radius - 1.4 * 2.0) < 1e-6, 'queued nodeSize is not skipped by arrows');
+  canvas.onunload();
+});
+
+test('3D tag node sizing modes update node radii while keeping degree for linkForce', async () => {
+  const raw = {
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+    rag: { description: '', broader: ['ai'] },
+    ml: { description: '', broader: [], related: ['ai'] },
+  };
+  const notes = [
+    { path: 'N1.md', tags: ['ai'] },
+    { path: 'N2.md', tags: ['llm'] },
+    { path: 'N3.md', tags: ['llm', 'rag'] },
+    { path: 'N4.md', tags: ['ml'] },
+  ];
+  const model = new Ontology(raw, notes);
+  const { graph } = stubGraph();
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, sync3d() {}, refresh() {} },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'N1.md': { type: '', links: { '#ai': true } },
+        'N2.md': { type: '', links: { '#llm': true } },
+        'N3.md': { type: '', links: { '#llm': true, '#rag': true } },
+        'N4.md': { type: '', links: { '#ml': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+        '#rag': { type: 'tag', links: {} },
+        '#ml': { type: 'tag', links: {} },
+      },
+      numLinks: 5,
+    }),
+  };
+  const { canvas, toggles } = await openCanvas({ owner, fakeGraph: graph });
+  const radiusFor = (w: number, nodeSize = owner.settings.display3d.nodeSize) => (1.4 + Math.sqrt(w) * 0.3) * nodeSize;
+
+  // Default (visible + tag+link): #ai collapsed sees N1, N2, N3 + #ml = 4.
+  const ai = () => canvas.nodes.get('#ai')!;
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 4);
+  assert.ok(Math.abs(ai().radius - radiusFor(4)) < 1e-6);
+
+  // Switch to expanded + link without changing shape: weight drops to direct note N1 (1), degree stays 4, radius updates immediately.
+  owner.settings.tagSizeMode = 'expanded';
+  owner.settings.tagSizeBasis = 'link';
+  canvas.draw('settings');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 1);
+  assert.ok(Math.abs(ai().radius - radiusFor(1)) < 1e-6);
+
+  // Expand ai: weight jumps to deduped subtree notes (N1, N2, N3 = 3); degree is 4 (N1 + #llm + #rag + #ml).
+  owner.settings.expanded = ['ai'];
+  canvas.draw('expand:ai');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 3);
+  assert.ok(Math.abs(ai().radius - radiusFor(3)) < 1e-6);
+
+  // Switch to cumulative + tag+link: weight = 3 notes + 2 descendants + 1 related = 6, degree stays 4.
+  owner.settings.tagSizeMode = 'cumulative';
+  owner.settings.tagSizeBasis = 'tag+link';
+  canvas.draw('settings');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 6);
+  assert.ok(Math.abs(ai().radius - radiusFor(6)) < 1e-6);
+
+  // Adjusting nodeSize slider scales radius using weight (6), not degree (4).
+  toggles.get('Node size')!(2.0);
+  assert.ok(Math.abs(ai().radius - radiusFor(6, 2.0)) < 1e-6);
+  canvas.onunload();
+});
+
+test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settings) syncs Controls3D', async () => {
+  const model = new Ontology({
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+  }, [{ path: 'N1.md', tags: ['ai'] }, { path: 'N2.md', tags: ['llm'] }]);
+  const { graph } = stubGraph();
+  const syncCalls: unknown[] = [];
+  const redraw2dCalls: string[] = [];
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: {
+      selectedTag: undefined, renderPanel() {}, link() {}, unlink() {},
+      isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
+      sync3d(source: unknown, change: string) { syncCalls.push([source, change]); },
+      redraw2d(op: string) { redraw2dCalls.push(op); },
+    },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'N1.md': { type: '', links: { '#ai': true } },
+        'N2.md': { type: '', links: { '#llm': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+      },
+      numLinks: 2,
+    }),
+  };
+  const { canvas, toggles, toggleValues } = await openCanvas({ owner, fakeGraph: graph });
+  const radiusFor = (w: number) => (1.4 + Math.sqrt(w) * 0.3) * owner.settings.display3d.nodeSize;
+
+  // Initial visible + tag+link: #ai weight = 2 (N1, N2).
+  assert.equal(canvas.nodes.get('#ai')?.weight, 2);
+
+  // User changes Tag size mode via Controls3D Display panel -> expanded.
+  toggles.get('Tag size mode')!('expanded');
+  assert.equal(owner.settings.tagSizeMode, 'expanded');
+  assert.equal(canvas.nodes.get('#ai')?.weight, 1);
+  assert.ok(Math.abs(canvas.nodes.get('#ai')!.radius - radiusFor(1)) < 1e-6);
+  assert.equal(syncCalls.length, 1);
+  assert.equal((syncCalls[0] as [unknown, string])[1], 'tagSizing');
+  assert.deepEqual(redraw2dCalls, ['settings']);
+
+  // draw('settings') (from Plugin Settings) syncs Controls3D dropdown values.
+  owner.settings.tagSizeMode = 'cumulative';
+  owner.settings.tagSizeBasis = 'tag';
+  canvas.draw('settings');
+  assert.equal(toggleValues.get('Tag size mode'), 'cumulative');
+  assert.equal(toggleValues.get('Tag size basis'), 'tag');
+  assert.equal(canvas.nodes.get('#ai')?.weight, 1); // 1 descendant (llm)
+
+  // Hidden 3D tab receiving sync3d('tagSizing') syncs controls and flushes new weights on setVisible(true).
+  canvas.setVisible(false);
+  owner.settings.tagSizeBasis = 'tag+link';
+  canvas.sync3d('tagSizing');
+  assert.equal(toggleValues.get('Tag size basis'), 'tag+link');
+  canvas.setVisible(true);
+  assert.equal(canvas.nodes.get('#ai')?.weight, 3); // 1 descendant + 2 notes
   canvas.onunload();
 });

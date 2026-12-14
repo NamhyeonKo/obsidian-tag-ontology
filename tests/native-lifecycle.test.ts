@@ -74,7 +74,7 @@ const core = (): NativeData => ({ numLinks: 5, nodes: {
 // Nodes and links record what getHighlightNode() returned while they were drawn: null draws normally, anything else fades
 // whatever is not linked to it.
 interface Link { source: { id: string }; target: { id: string }; line: { texture: unknown }; arrows?: boolean; seen?: unknown; render(): void }
-interface Node { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; seen?: unknown; render?(): void }
+interface Node { id: string; x: number; y: number; fx: number | null; fy: number | null; color: unknown; weight?: number; seen?: unknown; render?(): void }
 
 // The tree layout is stubbed with every node in one row, 400 apart; it records the nodes it was told the tree can't place.
 const inRow = (tags: string[]) => new Map(tags.map((tag, i) => [tag, { x: i * 400, y: 0 }]));
@@ -156,7 +156,7 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
   const code = await transform(readFileSync(new URL('../src/native.ts', import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
   const module = new SourceTextModule(code.code, { context });
   await module.link(async specifier => {
-    if (specifier === './legend.ts' || specifier === './graph-modes.ts') {
+    if (specifier === './legend.ts' || specifier === './graph-modes.ts' || specifier === './node-sizing.ts') {
       const code = await transform(readFileSync(new URL('../src/' + specifier.slice(2), import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
       return new SourceTextModule(code.code, { context });
     }
@@ -185,7 +185,7 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
     pans: [] as [number, number][],
     highlightNode: null as unknown, dragNode: null as unknown,
     getHighlightNode(): unknown { return this.dragNode || this.highlightNode; },
-    changed() {}, resetPan() {}, setPan(x: number, y: number) { this.panX = x; this.panY = y; this.pans.push([x, y]); }, setScale(scale: number) { this.scale = scale; },
+    changedCalls: 0, changed() { this.changedCalls++; }, resetPan() {}, setPan(x: number, y: number) { this.panX = x; this.panY = y; this.pans.push([x, y]); }, setScale(scale: number) { this.scale = scale; },
     onNodeClick(...args: unknown[]) { engineClicks.push(args); },
     setData(data: NativeData) {
       forwarded.push(data);
@@ -2709,4 +2709,42 @@ test('sidebar preserves scrollTop, skips redundant Home rebuilds, skips renders 
   t.controller.unmount(t.sidebar);
   t.controller.renderPanel();
   assert.equal(panel.children.length, childrenBeforeUnmount);
+});
+
+test('2D Force and Tree layouts apply tagSizeMode and tagSizeBasis weights without modifying note weights', async () => {
+  const t = await setup();
+  const nodeOf = (id: string) => t.renderer.nodes.find(n => n.id === id);
+
+  // Default (visible + tag+link) leaves node.weight untouched.
+  assert.equal(nodeOf('#cs')?.weight, undefined);
+  assert.equal(nodeOf('A.md')?.weight, undefined);
+
+  // cumulative + link in Force: #cs gets both descendant notes (A.md, B.md), notes stay untouched, changed() fires.
+  const changedBefore = t.renderer.changedCalls;
+  t.owner.settings.tagSizeMode = 'cumulative';
+  t.owner.settings.tagSizeBasis = 'link';
+  t.controller.refresh();
+  assert.equal(nodeOf('#cs')?.weight, 2);
+  assert.equal(nodeOf('#sec')?.weight, 1);
+  assert.equal(nodeOf('#loose')?.weight, 1);
+  assert.equal(nodeOf('A.md')?.weight, undefined);
+  assert.ok(t.renderer.changedCalls > changedBefore, 'custom weights trigger renderer.changed()');
+
+  // Vertical tree forces showNotes=false, yet cumulative + link still computes note counts from base data.
+  const changedBeforeTree = t.renderer.changedCalls;
+  t.layout('Vertical tree');
+  assert.equal(nodeOf('#cs')?.weight, 2);
+  assert.equal(nodeOf('#sec')?.weight, 1);
+  assert.ok(t.renderer.changedCalls > changedBeforeTree, 'tree layout triggers renderer.changed() for custom weights');
+
+  // expanded + tag+link: collapsed #cs has 0 weight, expanding #cs grows it to 5 (3 descendants + 2 notes).
+  t.layout('Force');
+  t.owner.settings.tagSizeMode = 'expanded';
+  t.owner.settings.tagSizeBasis = 'tag+link';
+  t.controller.refresh();
+  assert.equal(nodeOf('#cs')?.weight, 0);
+
+  t.owner.settings.expanded = ['cs'];
+  t.controller.refresh();
+  assert.equal(nodeOf('#cs')?.weight, 5);
 });
