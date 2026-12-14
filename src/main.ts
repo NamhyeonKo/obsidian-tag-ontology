@@ -448,7 +448,7 @@ export default class TagOntologyPlugin extends Plugin {
     try {
       await this.checkOutsideChange();
       if (this.disposed) return;
-      await this.loadModel();
+      if (!this.model || !this.raw || this.error !== undefined || this.redraw) await this.loadModel();
       if (this.disposed) return;
       const target: GraphMode | '2d' = graph ?? (
         this.native.lastGraphMode === '3d' && this.settings.enable3d ? '3d'

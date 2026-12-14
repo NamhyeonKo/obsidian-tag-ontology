@@ -561,8 +561,10 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private placeDots(moved = false) {
     const three = this.three, litDots = this.litDots, fadedDots = this.fadedDots;
     if (!three || !litDots || !fadedDots || (!this.dotsDirty && !moved)) return;
+    const recolor = this.dotsDirty;
     this.dotsDirty = false;
-    const placed = this.arrowTransform ??= new three.Object3D(), color = this.dotColor ??= new three.Color();
+    const placed = this.arrowTransform ??= new three.Object3D();
+    const color = recolor ? (this.dotColor ??= new three.Color()) : undefined;
     placed.quaternion.identity();
     let litCount = 0, fadedCount = 0;
     for (const item of this.nodes.values()) {
@@ -570,16 +572,24 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       placed.position.set(item.x, item.y ?? 0, item.z ?? 0);
       placed.scale.setScalar(item.radius);
       placed.updateMatrix();
-      color.set(this.colorOf(item));
+      if (recolor) color!.set(this.colorOf(item));
       if (!this.lit || this.lit.has(item.id)) {
-        litDots.setMatrixAt(litCount, placed.matrix); litDots.setColorAt(litCount, color); litCount++;
+        litDots.setMatrixAt(litCount, placed.matrix);
+        if (recolor) litDots.setColorAt(litCount, color!);
+        litCount++;
       } else {
-        fadedDots.setMatrixAt(fadedCount, placed.matrix); fadedDots.setColorAt(fadedCount, color); fadedCount++;
+        fadedDots.setMatrixAt(fadedCount, placed.matrix);
+        if (recolor) fadedDots.setColorAt(fadedCount, color!);
+        fadedCount++;
       }
     }
     litDots.count = litCount; fadedDots.count = fadedCount;
-    litDots.instanceMatrix.needsUpdate = true; if (litDots.instanceColor) litDots.instanceColor.needsUpdate = true;
-    fadedDots.instanceMatrix.needsUpdate = true; if (fadedDots.instanceColor) fadedDots.instanceColor.needsUpdate = true;
+    litDots.instanceMatrix.needsUpdate = true;
+    fadedDots.instanceMatrix.needsUpdate = true;
+    if (recolor) {
+      if (litDots.instanceColor) litDots.instanceColor.needsUpdate = true;
+      if (fadedDots.instanceColor) fadedDots.instanceColor.needsUpdate = true;
+    }
   }
 
   // New buffers for a new set of links: thin LineSegments or thick instanced cylinders, and direction arrows.
