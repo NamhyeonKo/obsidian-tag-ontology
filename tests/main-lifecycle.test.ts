@@ -1287,7 +1287,7 @@ test('custom palette is restored after presets, other settings and restart', asy
   await root.colorChanged!('#123456');
   const custom = [...t.plugin.settings.hierarchyPalette];
   row.dropdownChanged!('blue-gradient'); await settle();
-  t.plugin.settings.focus = true; await t.plugin.saveSettings();
+  t.plugin.settings.focusMode = 'branch+notes'; await t.plugin.saveSettings();
   row.dropdownChanged!('custom'); await settle();
   assert.deepEqual([...t.plugin.settings.hierarchyPalette], custom);
   assert.equal(row.dropdownValue, 'custom');
@@ -1326,10 +1326,11 @@ test('modern and legacy settings keep the same sections, order and conditional v
   const expected = ['General', 'Language', 'Dictionary', 'Dictionary path', 'Kebab-case tag names', 'Colors', 'Color mode',
     'Palette', 'Level colors', 'My palettes', 'Color for tags outside the hierarchy', 'Colored sidebar titles',
     'Sidebar', 'Tag lists',
-    'Focus', 'Keep the selected tag focused', 'Its descendants', 'Include notes',
+    'Focus', 'Focus mode',
+    'Graph', 'Tag size mode', 'Tag size basis', 'Scale note size by links',
     'Additional views', 'Enable vertical tree', 'Enable horizontal tree', 'Enable 3D view (beta)', 'Enable ontology explorer (beta)'];
-  for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) for (const focus of [true, false]) {
-    Object.assign(t.plugin.settings, { customColors, hierarchyColors, focus });
+  for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) {
+    Object.assign(t.plugin.settings, { customColors, hierarchyColors });
     const modern = Array.from(tab.getSettingDefinitions()).flatMap(def => {
       assert.ok('type' in def && def.type === 'group');
       const group = def as SettingDefinitionGroup;
@@ -1337,9 +1338,9 @@ test('modern and legacy settings keep the same sections, order and conditional v
     });
     t.settingRows.length = 0; tab.display();
     const legacy = t.settingRows.filter(row => !row.settingEl.hidden && !/^\d+$/.test(row.name)).map(row => row.name);
-    assert.deepEqual(legacy, modern, JSON.stringify({ customColors, hierarchyColors, focus }));
-    if (customColors && hierarchyColors && focus) assert.deepEqual(modern, expected);
-    assert.deepEqual(t.settingRows.filter(row => row.heading).map(row => row.name), ['General', 'Dictionary', 'Colors', 'Sidebar', 'Focus', 'Additional views']);
+    assert.deepEqual(legacy, modern, JSON.stringify({ customColors, hierarchyColors }));
+    if (customColors && hierarchyColors) assert.deepEqual(modern, expected);
+    assert.deepEqual(t.settingRows.filter(row => row.heading).map(row => row.name), ['General', 'Dictionary', 'Colors', 'Sidebar', 'Focus', 'Graph', 'Additional views']);
   }
 });
 
@@ -1538,4 +1539,114 @@ test('legacySettings re-renders on language switch and palette modals localize u
   } finally {
     view.setLocale('en');
   }
+});
+
+test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings refresh', async () => {
+  const t = await setup(); await t.loaded;
+  const tab = t.settingTabs[0] as { getSettingDefinitions(): SettingDefinitionItem[]; setControlValue(key: string, value: unknown): Promise<void>; display(): void };
+
+  const graphGroup = tab.getSettingDefinitions().find(def => (def as SettingDefinitionGroup).heading === 'Graph') as SettingDefinitionGroup | undefined;
+  assert.ok(graphGroup);
+  assert.deepEqual([...graphGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['tagSizeMode', 'tagSizeBasis', 'noteLinkSize']);
+
+  const focusGroup = tab.getSettingDefinitions().find(def => (def as SettingDefinitionGroup).heading === 'Focus') as SettingDefinitionGroup | undefined;
+  assert.ok(focusGroup);
+  assert.deepEqual([...focusGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['focusMode']);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('tagSizeMode', 'cumulative');
+  assert.equal(t.plugin.settings.tagSizeMode, 'cumulative');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('focusMode', 'direct+notes');
+  assert.equal(t.plugin.settings.focusMode, 'direct+notes');
+  assert.equal(t.plugin.settings.focus, true);
+  assert.equal(t.plugin.settings.focusDescendants, false);
+  assert.equal(t.plugin.settings.focusNotes, true);
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.legacySettings();
+  t.settingRows.length = 0;
+  tab.display();
+  const basisRow = t.settingRows.find(row => row.name === 'Tag size basis')!;
+  assert.equal(basisRow.dropdownValue, 'tag+link');
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await basisRow.dropdownChanged!('link');
+  assert.equal(t.plugin.settings.tagSizeBasis, 'link');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  const noteLinkRow = t.settingRows.find(row => row.name === 'Scale note size by links')!;
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await noteLinkRow.toggleChanged!(false);
+  assert.equal(t.plugin.settings.noteLinkSize, false);
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  const focusRow = t.settingRows.find(row => row.name === 'Focus mode')!;
+  assert.equal(focusRow.dropdownValue, 'direct+notes');
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await focusRow.dropdownChanged!('branch');
+  assert.equal(t.plugin.settings.focusMode, 'branch');
+  assert.equal(t.plugin.settings.focus, true);
+  assert.equal(t.plugin.settings.focusDescendants, true);
+  assert.equal(t.plugin.settings.focusNotes, false);
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+});
+
+test('display-only setting changes redraw views without reloading the dictionary or rescanning notes, while dictionaryPath reloads', async () => {
+  const t = await setup();
+  let noteScans = 0;
+  const origGetMarkdownFiles = t.vault.getMarkdownFiles;
+  t.vault.getMarkdownFiles = () => { noteScans++; return origGetMarkdownFiles(); };
+  t.ready(); await settle();
+  const tab = t.settingTabs[0] as { setControlValue(key: string, value: unknown): Promise<void> };
+  const modelBefore = t.plugin.model;
+  const readsAfterStartup = t.reads();
+  const scansAfterStartup = noteScans;
+  assert.ok(modelBefore);
+  assert.equal(readsAfterStartup, 1);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('focusMode', 'neighbors');
+  assert.equal(t.reads(), readsAfterStartup, 'focusMode change does not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'focusMode change does not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'focusMode change keeps existing model');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.plugin.native.calls.length = 0;
+  await tab.setControlValue('tagSizeMode', 'cumulative');
+  assert.equal(t.reads(), readsAfterStartup, 'tagSizeMode change does not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'tagSizeMode change does not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'tagSizeMode change keeps existing model');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+
+  await t.plugin.choosePalette('ocean');
+  await t.plugin.setPaletteColor(0, '#112233');
+  assert.equal(t.reads(), readsAfterStartup, 'palette changes do not re-read dictionary');
+  assert.equal(noteScans, scansAfterStartup, 'palette changes do not rescan notes');
+  assert.equal(t.plugin.model, modelBefore, 'palette changes keep existing model');
+
+  t.vault.existing.add('Other.json');
+  t.vault.files.set('Other.json', JSON.stringify({ other: { description: 'Other', broader: [] } }));
+  await tab.setControlValue('dictionaryPath', 'Other.json');
+  assert.equal(t.reads(), readsAfterStartup + 1, 'dictionaryPath change reloads dictionary');
+  assert.equal(noteScans, scansAfterStartup + 1, 'dictionaryPath change rebuilds model with note scan');
+  assert.notEqual(t.plugin.model, modelBefore);
+  assert.deepEqual(t.plugin.model!.roots, ['other']);
+
+  await t.plugin.resetDictionaryPath();
+  assert.equal(t.reads(), readsAfterStartup + 2, 'resetDictionaryPath reloads dictionary');
+  assert.deepEqual(t.plugin.model!.roots, ['root']);
 });

@@ -48,9 +48,10 @@ class El {
 interface ControlRecord {
   section: string;
   name: string;
-  kind: 'search' | 'toggle' | 'slider' | 'button';
+  kind: 'search' | 'toggle' | 'slider' | 'dropdown' | 'button';
   value: unknown;
   placeholder?: string;
+  options?: Record<string, string>;
   setValue(v: unknown): void;
   fire(v?: unknown): void;
 }
@@ -125,6 +126,25 @@ async function setup(initial?: Partial<settings.Settings>) {
         setInstant: () => comp,
         setValue: (v: number) => { rec.setValue(v); return comp; },
         onChange: (fn: (v: number) => void) => { onChange = fn; return comp; },
+      };
+      cb(comp);
+      return this;
+    }
+
+    addDropdown(cb: (c: unknown) => void) {
+      let current = '';
+      let onChange: (v: string) => void = () => {};
+      const options: Record<string, string> = {};
+      const rec: ControlRecord = {
+        section: this.section, name: this.name, kind: 'dropdown', value: current, options,
+        setValue: v => { current = String(v); rec.value = current; },
+        fire: v => { current = String(v); rec.value = current; onChange(current); },
+      };
+      records.push(rec);
+      const comp = {
+        addOption: (value: string, label: string) => { options[value] = label; return comp; },
+        setValue: (v: string) => { rec.setValue(v); return comp; },
+        onChange: (fn: (v: string) => void) => { onChange = fn; return comp; },
       };
       cb(comp);
       return this;
@@ -308,4 +328,102 @@ test('sync updates controls on open, refreshLocale preserves panel/collapse stat
   assert.equal(t.owner.saves, savesBeforeDestroy + 1, 'destroy flushes pending debouncedSave');
   t.flush();
   assert.deepEqual(t.calls, [], 'destroy cancels pending debouncedFilter');
+});
+
+test('Display section renders tagSizeMode and tagSizeBasis dropdowns, triggers tagSizing, syncs, and resets', async () => {
+  const t = await setup();
+  const mode = () => t.records.find(r => r.name === 'Tag size mode')!;
+  const basis = () => t.records.find(r => r.name === 'Tag size basis')!;
+
+  const labelIdx = t.records.findIndex(r => r.name === 'Label size');
+  const displayResetIdx = t.records.findIndex((r, i) => i > labelIdx && r.name === 'Restore defaults');
+  const modeIdx = t.records.indexOf(mode());
+  const basisIdx = t.records.indexOf(basis());
+  assert.ok(modeIdx > labelIdx && modeIdx < displayResetIdx, 'Tag size mode is in Display section');
+  assert.ok(basisIdx > labelIdx && basisIdx < displayResetIdx, 'Tag size basis is in Display section');
+  assert.equal(mode().kind, 'dropdown');
+  assert.equal(mode().value, 'visible');
+  assert.equal(basis().kind, 'dropdown');
+  assert.equal(basis().value, 'tag+link');
+
+  const savesBefore = t.owner.saves;
+  mode().fire('cumulative');
+  assert.equal(t.owner.settings.tagSizeMode, 'cumulative');
+  assert.deepEqual(t.calls, ['display:tagSizing']);
+  assert.equal(t.owner.saves, savesBefore + 1);
+
+  t.calls.length = 0;
+  basis().fire('link');
+  assert.equal(t.owner.settings.tagSizeBasis, 'link');
+  assert.deepEqual(t.calls, ['display:tagSizing']);
+  assert.equal(t.owner.saves, savesBefore + 2);
+
+  // External settings update syncs both dropdowns.
+  t.owner.settings.tagSizeMode = 'expanded';
+  t.owner.settings.tagSizeBasis = 'tag';
+  t.controls.sync();
+  assert.equal(mode().value, 'expanded');
+  assert.equal(basis().value, 'tag');
+
+  // Display Restore defaults resets tagSizeMode and tagSizeBasis.
+  t.calls.length = 0;
+  const resets = t.records.filter(r => r.name === 'Restore defaults');
+  resets[1]!.fire();
+  assert.equal(t.owner.settings.tagSizeMode, 'visible');
+  assert.equal(t.owner.settings.tagSizeBasis, 'tag+link');
+  assert.equal(mode().value, 'visible');
+  assert.equal(basis().value, 'tag+link');
+  assert.deepEqual(t.calls, ['display:reset']);
+
+  // Header mod-reset also resets tagSizeMode and tagSizeBasis.
+  mode().fire('cumulative');
+  basis().fire('link');
+  t.calls.length = 0;
+  t.panel.all().find(el => el.classes.has('mod-reset'))!.events.get('click')?.[0]?.();
+  assert.equal(t.owner.settings.tagSizeMode, 'visible');
+  assert.equal(t.owner.settings.tagSizeBasis, 'tag+link');
+  assert.deepEqual(t.calls, ['resetAll']);
+});
+
+test('Display section renders noteLinkSize toggle and focusMode dropdown, syncs, and resets', async () => {
+  const t = await setup();
+  const noteLink = () => t.records.find(r => r.name === 'Scale note size by links')!;
+  const focus = () => t.records.find(r => r.name === 'Focus mode')!;
+
+  assert.equal(noteLink().kind, 'toggle');
+  assert.equal(noteLink().value, true);
+  assert.equal(focus().kind, 'dropdown');
+  assert.equal(focus().value, 'off');
+
+  const savesBefore = t.owner.saves;
+  noteLink().fire(false);
+  assert.equal(t.owner.settings.noteLinkSize, false);
+  assert.deepEqual(t.calls, ['display:tagSizing']);
+  assert.equal(t.owner.saves, savesBefore + 1);
+
+  t.calls.length = 0;
+  focus().fire('direct+notes');
+  assert.equal(t.owner.settings.focusMode, 'direct+notes');
+  assert.equal(t.owner.settings.focus, true);
+  assert.equal(t.owner.settings.focusDescendants, false);
+  assert.equal(t.owner.settings.focusNotes, true);
+  assert.deepEqual(t.calls, ['display:focus']);
+  assert.equal(t.owner.saves, savesBefore + 2);
+
+  // External update syncs both controls.
+  t.owner.settings.noteLinkSize = true;
+  t.owner.settings.focusMode = 'branch';
+  t.controls.sync();
+  assert.equal(noteLink().value, true);
+  assert.equal(focus().value, 'branch');
+
+  // Display Restore defaults resets noteLinkSize and focusMode.
+  noteLink().fire(false);
+  t.calls.length = 0;
+  const resets = t.records.filter(r => r.name === 'Restore defaults');
+  resets[1]!.fire();
+  assert.equal(t.owner.settings.noteLinkSize, true);
+  assert.equal(t.owner.settings.focusMode, 'off');
+  assert.equal(t.owner.settings.focus, false);
+  assert.deepEqual(t.calls, ['display:reset']);
 });

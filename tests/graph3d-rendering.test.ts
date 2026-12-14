@@ -8,7 +8,7 @@ import { Ontology } from 'tag-ontology';
 import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
 
-interface Node { id: string; x: number; y: number; z: number; radius: number }
+interface Node { id: string; x: number; y: number; z: number; degree?: number; weight?: number; radius: number }
 interface Renderer {
   three: typeof THREE; graph: { scene(): THREE.Scene; pauseAnimation(): void; graphData?(data: unknown): void }; nodes: Map<string, Node>;
   status?: { setText(text: string): void };
@@ -156,6 +156,7 @@ async function openCanvas(opts: {
   const control = (name: string) => {
     const api = {
       setPlaceholder() { return api; },
+      addOption() { return api; },
       setValue(value: unknown) { toggleValues.set(name, value); return api; },
       setLimits() { return api; }, setInstant() { return api; },
       onChange(fn: (value: unknown) => void) { toggles.set(name, fn); return api; },
@@ -175,6 +176,7 @@ async function openCanvas(opts: {
       addSearch(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name || 'search')); return this; }
       addToggle(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
       addSlider(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
+      addDropdown(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
       addButton(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
     },
     debounce: (fn: () => void) => Object.assign(() => fn(), { cancel() {}, run() {} }),
@@ -458,7 +460,7 @@ test('3D node labels are created lazily when visible, ignore pointer raycasts, a
 
   // Focus splits nodes between lit and faded instanced meshes and updates fadedDots.instanceColor cleanly.
   const painted = c as unknown as { paint(): void };
-  owner.settings.focus = true;
+  owner.settings.focusMode = 'branch+notes';
   (owner.native as { selectedTag?: string }).selectedTag = 'tag';
   c.setVisible(true);
   c.draw('refresh');
@@ -483,7 +485,7 @@ test('3D node labels are created lazily when visible, ignore pointer raycasts, a
   assert.equal(internal.litDots!.count, 2, 'focused tag and its note stay in litDots');
   assert.equal(internal.fadedDots!.count, 1, 'unfocused node moves to fadedDots');
   assert.ok(internal.fadedDots!.instanceColor, 'fadedDots acquires instanceColor when populated');
-  owner.settings.focus = false;
+  owner.settings.focusMode = 'off';
   painted.paint();
   assert.equal(internal.litDots!.count, 3);
   assert.equal(internal.fadedDots!.count, 0, 'clearing focus empties fadedDots');
@@ -1096,5 +1098,316 @@ test('Display section reset avoids reheating simulation, background arrows+nodeS
   canvas.setVisible(true);
   assert.equal(canvas.arrows.count, 1, 'queued arrows applies on show');
   assert.ok(Math.abs(node.radius - 1.4 * 2.0) < 1e-6, 'queued nodeSize is not skipped by arrows');
+  canvas.onunload();
+});
+
+test('3D tag node sizing modes update node radii while keeping degree for linkForce', async () => {
+  const raw = {
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+    rag: { description: '', broader: ['ai'] },
+    ml: { description: '', broader: [], related: ['ai'] },
+  };
+  const notes = [
+    { path: 'N1.md', tags: ['ai'] },
+    { path: 'N2.md', tags: ['llm'] },
+    { path: 'N3.md', tags: ['llm', 'rag'] },
+    { path: 'N4.md', tags: ['ml'] },
+  ];
+  const model = new Ontology(raw, notes);
+  const { graph } = stubGraph();
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, sync3d() {}, refresh() {} },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'N1.md': { type: '', links: { '#ai': true } },
+        'N2.md': { type: '', links: { '#llm': true } },
+        'N3.md': { type: '', links: { '#llm': true, '#rag': true } },
+        'N4.md': { type: '', links: { '#ml': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+        '#rag': { type: 'tag', links: {} },
+        '#ml': { type: 'tag', links: {} },
+      },
+      numLinks: 5,
+    }),
+  };
+  const { canvas, toggles } = await openCanvas({ owner, fakeGraph: graph });
+  const radiusFor = (w: number, nodeSize = owner.settings.display3d.nodeSize) => (1.4 + Math.sqrt(w) * 0.3) * nodeSize;
+
+  // Default (visible + tag+link): #ai collapsed sees N1, N2, N3 + #ml = 4.
+  const ai = () => canvas.nodes.get('#ai')!;
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 4);
+  assert.ok(Math.abs(ai().radius - radiusFor(4)) < 1e-6);
+
+  // Switch to expanded + link without changing shape: weight drops to direct note N1 (1), degree stays 4, radius updates immediately.
+  owner.settings.tagSizeMode = 'expanded';
+  owner.settings.tagSizeBasis = 'link';
+  canvas.draw('settings');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 1);
+  assert.ok(Math.abs(ai().radius - radiusFor(1)) < 1e-6);
+
+  // Expand ai: weight jumps to deduped subtree notes (N1, N2, N3 = 3); degree is 4 (N1 + #llm + #rag + #ml).
+  owner.settings.expanded = ['ai'];
+  canvas.draw('expand:ai');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 3);
+  assert.ok(Math.abs(ai().radius - radiusFor(3)) < 1e-6);
+
+  // Switch to cumulative + tag+link: weight = 3 notes + 2 descendants + 1 related = 6, degree stays 4.
+  owner.settings.tagSizeMode = 'cumulative';
+  owner.settings.tagSizeBasis = 'tag+link';
+  canvas.draw('settings');
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 6);
+  assert.ok(Math.abs(ai().radius - radiusFor(6)) < 1e-6);
+
+  // Adjusting nodeSize slider scales radius using weight (6), not degree (4).
+  toggles.get('Node size')!(2.0);
+  assert.ok(Math.abs(ai().radius - radiusFor(6, 2.0)) < 1e-6);
+  canvas.onunload();
+});
+
+test('3D Controls3D tagSizing change syncs 3D tabs, 2D reweight2d, skips graphData rebuild, and draw(settings) syncs Controls3D', async () => {
+  const model = new Ontology({
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+  }, [{ path: 'N1.md', tags: ['ai'] }, { path: 'N2.md', tags: ['llm'] }]);
+  const { graph } = stubGraph();
+  let graphDataCalls = 0;
+  const origGraphData = graph.graphData;
+  graph.graphData = () => { graphDataCalls++; return origGraphData(); };
+  const syncCalls: unknown[] = [];
+  const redraw2dCalls: string[] = [];
+  let reweight2dCalls = 0;
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: {
+      selectedTag: undefined, renderPanel() {}, link() {}, unlink() {},
+      isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
+      sync3d(source: unknown, change: string) { syncCalls.push([source, change]); },
+      redraw2d(op: string) { redraw2dCalls.push(op); },
+      reweight2d() { reweight2dCalls++; },
+    },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'N1.md': { type: '', links: { '#ai': true } },
+        'N2.md': { type: '', links: { '#llm': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+      },
+      numLinks: 2,
+    }),
+  };
+  const { canvas, toggles, toggleValues } = await openCanvas({ owner, fakeGraph: graph });
+  const radiusFor = (w: number) => (1.4 + Math.sqrt(w) * 0.3) * owner.settings.display3d.nodeSize;
+  const graphDataAfterOpen = graphDataCalls;
+
+  // Initial visible + tag+link: #ai weight = 2 (N1, N2).
+  assert.equal(canvas.nodes.get('#ai')?.weight, 2);
+
+  // User changes Tag size mode via Controls3D Display panel -> expanded.
+  toggles.get('Tag size mode')!('expanded');
+  assert.equal(owner.settings.tagSizeMode, 'expanded');
+  assert.equal(canvas.nodes.get('#ai')?.weight, 1);
+  assert.ok(Math.abs(canvas.nodes.get('#ai')!.radius - radiusFor(1)) < 1e-6);
+  assert.equal(syncCalls.length, 1);
+  assert.equal((syncCalls[0] as [unknown, string])[1], 'tagSizing');
+  assert.equal(reweight2dCalls, 1);
+  assert.deepEqual(redraw2dCalls, [], 'tagSizing uses fast-path reweight2d instead of redraw2d');
+  assert.equal(graphDataCalls, graphDataAfterOpen, 'tagSizing does not rebuild graphData');
+
+  // draw('settings') (from Plugin Settings) syncs Controls3D dropdown values and reuses existing topology.
+  owner.settings.tagSizeMode = 'cumulative';
+  owner.settings.tagSizeBasis = 'tag';
+  canvas.draw('settings');
+  assert.equal(toggleValues.get('Tag size mode'), 'cumulative');
+  assert.equal(toggleValues.get('Tag size basis'), 'tag');
+  assert.equal(canvas.nodes.get('#ai')?.weight, 1); // 1 descendant (llm)
+  assert.equal(graphDataCalls, graphDataAfterOpen, 'draw(settings) with unchanged shape skips graphData');
+
+  // Hidden 3D tab receiving sync3d('tagSizing') syncs controls and flushes new weights on setVisible(true).
+  canvas.setVisible(false);
+  owner.settings.tagSizeBasis = 'tag+link';
+  canvas.sync3d('tagSizing');
+  assert.equal(toggleValues.get('Tag size basis'), 'tag+link');
+  canvas.setVisible(true);
+  assert.equal(canvas.nodes.get('#ai')?.weight, 3); // 1 descendant + 2 notes
+  canvas.onunload();
+});
+
+test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollup leak, calls repaint2d, and supports noteLinkSize toggle', async () => {
+  const model = new Ontology({
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+    ml: { description: '', broader: [], related: ['ai'] },
+  }, [
+    { path: 'Direct.md', tags: ['ai'] },
+    { path: 'Child.md', tags: ['llm'] },
+    { path: 'Other.md', tags: ['ml'] },
+  ]);
+  const { graph } = stubGraph();
+  const syncCalls: string[] = [];
+  const redraw2dCalls: string[] = [];
+  let repaint2dCalls = 0;
+  let reweight2dCalls = 0;
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: {
+      selectedTag: 'ai' as string | undefined,
+      renderPanel() {}, link() {}, unlink() {},
+      isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
+      sync3d(_src: unknown, change: string) { syncCalls.push(change); },
+      redraw2d(op: string) { redraw2dCalls.push(op); },
+      repaint2d() { repaint2dCalls++; },
+      reweight2d() { reweight2dCalls++; },
+    },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'Direct.md': { type: '', links: { '#ai': true } },
+        'Child.md': { type: '', links: { '#llm': true } },
+        'Other.md': { type: '', links: { '#ml': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+        '#ml': { type: 'tag', links: {} },
+      },
+      numLinks: 3,
+    }),
+  };
+  const { canvas, toggles } = await openCanvas({ owner, fakeGraph: graph });
+  const internal = canvas as unknown as { lit?: Set<string>; lineColor(l: { source: string; target: string; kind: string }): string };
+
+  // Set focusMode = 'neighbors' via Controls3D: #ai + #ml are lit, notes are NOT lit.
+  toggles.get('Focus mode')!('neighbors');
+  assert.equal(owner.settings.focusMode, 'neighbors');
+  assert.deepEqual([...internal.lit!].sort(), ['#ai', '#ml']);
+  assert.deepEqual(syncCalls, ['focus']);
+  assert.equal(repaint2dCalls, 1);
+  assert.deepEqual(redraw2dCalls, [], 'focus uses fast-path repaint2d instead of redraw2d');
+
+  // Regression: Direct.md -> #ai edge is faded (NOT accent) because Direct.md is not in lit!
+  const directEdgeColor = internal.lineColor({ source: 'Direct.md', target: '#ai', kind: 'note' });
+  const tagEdgeColor = internal.lineColor({ source: '#ai', target: '#ml', kind: 'related' });
+  assert.notEqual(directEdgeColor, tagEdgeColor);
+  assert.notEqual(directEdgeColor, '#8b6cef');
+
+  // direct+notes when collapsed: only Direct.md is lit, NOT Child.md (no collapsed rollup leak).
+  toggles.get('Focus mode')!('direct+notes');
+  assert.deepEqual([...internal.lit!].sort(), ['#ai', '#ml', 'Direct.md']);
+
+  // noteLinkSize toggle: true uses degree (1), false sets note weight = 0 and uniform radius.
+  assert.equal(canvas.nodes.get('Direct.md')?.weight, 1);
+  toggles.get('Scale note size by links')!(false);
+  assert.equal(owner.settings.noteLinkSize, false);
+  assert.equal(canvas.nodes.get('Direct.md')?.weight, 0);
+  assert.ok(Math.abs(canvas.nodes.get('Direct.md')!.radius - 1.4 * owner.settings.display3d.nodeSize) < 1e-6);
+  assert.ok(syncCalls.includes('tagSizing'));
+  assert.equal(reweight2dCalls, 1);
+  canvas.onunload();
+});
+
+test('3D frame() skips SpriteText creation for nodes behind the camera even when focused, while keeping far-away front focused labels visible', async () => {
+  const model = new Ontology({
+    behind: { description: '', broader: [] },
+    frontFar: { description: '', broader: [] },
+    frontNear: { description: '', broader: [] },
+  }, []);
+  const owner = {
+    model,
+    settings: { ...structuredClone(settings.DEFAULT_SETTINGS), focusMode: 'neighbors' as const },
+    native: { selectedTag: 'behind' as string | undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
+    tagColor: () => '#55c26a',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({ nodes: {}, numLinks: 0 }),
+  };
+  const { graph } = stubGraph();
+  const { canvas } = await openCanvas({ owner, fakeGraph: graph });
+  let createdLabels = 0;
+  class SpriteTextStub extends THREE.Sprite {
+    fontFace = ''; fontSize = 0;
+    private _color = '';
+    get color() { return this._color; }
+    set color(value: string) { this._color = value; }
+    constructor(_text = '', _height = 1, color = '') {
+      super(new THREE.SpriteMaterial());
+      this._color = color;
+      createdLabels++;
+    }
+  }
+  const internal = canvas as unknown as {
+    three: typeof THREE & { SpriteText: typeof SpriteTextStub };
+    ball: THREE.SphereGeometry;
+    pickMaterial: THREE.MeshBasicMaterial;
+    litDotMaterial: THREE.MeshLambertMaterial;
+    fadedDotMaterial: THREE.MeshLambertMaterial;
+    forward: THREE.Vector3;
+    lit?: Set<string>;
+    labelsDirty: boolean;
+    nodes: Map<string, { id: string; type: string; tag?: string; name: string; degree: number; weight: number; radius: number; x?: number; y?: number; z?: number; dot?: THREE.Mesh; label?: THREE.Sprite }>;
+    nodeObject(item: { id: string; type: string; tag?: string; name: string; degree: number; weight: number; radius: number }): THREE.Object3D;
+    buildDots(): void;
+    frame(): void;
+  };
+  internal.three = { ...THREE, SpriteText: SpriteTextStub } as unknown as typeof THREE & { SpriteText: typeof SpriteTextStub };
+  internal.ball = new THREE.SphereGeometry(1, 16, 12);
+  internal.pickMaterial = new THREE.MeshBasicMaterial({ visible: false });
+  internal.litDotMaterial = new THREE.MeshLambertMaterial();
+  internal.fadedDotMaterial = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.2 });
+  internal.forward = new THREE.Vector3();
+
+  // Camera at (0, 0, 50) looking toward -Z (forward = (0, 0, -1)).
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 2000);
+  camera.position.set(0, 0, 50);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  Object.assign(graph, {
+    camera: () => camera,
+    controls: () => ({ target: new THREE.Vector3(0, 0, 0) }),
+    height: () => 600,
+  });
+
+  // behindNode at z = 100 has depth = -50 (behind camera), frontFar at z = -900 has depth = 950 (in front, far away), frontNear at z = 0 has depth = 50.
+  const behindNode = { id: '#behind', type: 'tag', tag: 'behind', name: '#behind', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: 100 };
+  const frontFarNode = { id: '#frontFar', type: 'tag', tag: 'frontFar', name: '#frontFar', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: -900 };
+  const frontNearNode = { id: '#frontNear', type: 'tag', tag: 'frontNear', name: '#frontNear', degree: 1, weight: 1, radius: 1.5, x: 0, y: 0, z: 0 };
+  internal.nodes = new Map([behindNode, frontFarNode, frontNearNode].map(item => {
+    internal.nodeObject(item);
+    return [item.id, item];
+  }));
+  internal.buildDots();
+
+  // Focus all three nodes so opacity is 1 even for far nodes.
+  internal.lit = new Set(['#behind', '#frontFar', '#frontNear']);
+  internal.labelsDirty = true;
+  internal.frame();
+
+  assert.equal((behindNode as { label?: THREE.Sprite }).label, undefined, 'node behind camera (depth <= 0) must not create SpriteText even when focused');
+  assert.ok((frontFarNode as { label?: THREE.Sprite }).label, 'far-away focused node in front of camera creates SpriteText');
+  assert.equal((frontFarNode as { label?: THREE.Sprite }).label!.visible, true);
+  assert.ok((frontNearNode as { label?: THREE.Sprite }).label, 'near focused node in front of camera creates SpriteText');
+  assert.equal((frontNearNode as { label?: THREE.Sprite }).label!.visible, true);
+  assert.equal(createdLabels, 2);
+
+  // If a previously created front label moves behind the camera, it is hidden instead of staying visible.
+  frontNearNode.z = 60; // depth = -10
+  internal.labelsDirty = true;
+  internal.frame();
+  assert.equal((frontNearNode as { label?: THREE.Sprite }).label!.visible, false, 'existing label moved behind camera becomes hidden');
+  assert.equal(createdLabels, 2);
   canvas.onunload();
 });
