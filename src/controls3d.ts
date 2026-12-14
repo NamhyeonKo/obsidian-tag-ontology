@@ -1,9 +1,10 @@
 import { Setting, debounce, setIcon, setTooltip, type Debouncer } from 'obsidian';
 import { FORCES, LABEL_SIZE, LINK_THICKNESS, NODE_SIZE, TEXT_FADE, t, type Forces, type StringMessageKey } from 'tag-ontology/view';
 import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
+import { focusFlagsFromMode, focusModeLabels, type FocusMode } from './focus-mode.ts';
 import { tagSizingLabels, type TagSizeBasis, type TagSizeMode } from './node-sizing.ts';
 
-export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'tagSizing' | 'reset';
+export type DisplayChangeKind = 'arrows' | 'fade' | 'nodeSize' | 'linkThickness' | 'labels' | 'tagSizing' | 'focus' | 'reset';
 export type Sync3dChange = 'filters' | 'forces' | 'dragTension' | 'displayReset' | DisplayChangeKind;
 type SectionKey = 'filters' | 'display' | 'forces';
 type FilterToggleKey = 'attachments' | 'existingOnly' | 'orphans';
@@ -86,6 +87,10 @@ export class Controls3D {
       this.owner.settings.tagSizeMode = DEFAULT_SETTINGS.tagSizeMode;
       this.owner.settings.tagSizeBasis = DEFAULT_SETTINGS.tagSizeBasis;
       this.owner.settings.noteLinkSize = DEFAULT_SETTINGS.noteLinkSize;
+      this.owner.settings.focusMode = DEFAULT_SETTINGS.focusMode;
+      this.owner.settings.focus = DEFAULT_SETTINGS.focus;
+      this.owner.settings.focusDescendants = DEFAULT_SETTINGS.focusDescendants;
+      this.owner.settings.focusNotes = DEFAULT_SETTINGS.focusNotes;
     }
     if (section === 'forces' || section === 'all') {
       this.owner.settings.forces3d = { ...DEFAULT_SETTINGS.forces3d };
@@ -301,6 +306,20 @@ export class Controls3D {
       value => {
         this.owner.settings.noteLinkSize = value;
         this.callbacks.onDisplay('tagSizing');
+        this.saveNow();
+      },
+    );
+    const focusLabels = focusModeLabels();
+    addDropdown(
+      display,
+      focusLabels.name,
+      focusLabels.desc,
+      focusLabels.modes,
+      () => this.owner.settings.focusMode,
+      value => {
+        const mode = value as FocusMode;
+        Object.assign(this.owner.settings, { focusMode: mode, ...focusFlagsFromMode(mode) });
+        this.callbacks.onDisplay('focus');
         this.saveNow();
       },
     );

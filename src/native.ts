@@ -8,9 +8,10 @@ import { ItemView, Modal, Notice, TFile, setIcon, setTooltip, type App, type Wor
 import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
 import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
+import { focusIdsForMode } from './focus-mode.ts';
 import { TagSuggest } from './search.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
-import { TAKE_OUT, buildLayer, edgeKey, focusIds, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
+import { TAKE_OUT, buildLayer, edgeKey, getLocale, groupNonCanonical, groupRedundant, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
 
 interface Texture { constructor: { from(canvas: HTMLCanvasElement): Texture }; destroy(): void }
 interface NativeLink {
@@ -674,16 +675,13 @@ export class NativeGraphs {
             basis: settings.tagSizeBasis,
           });
       const uniformNotes = !settings.noteLinkSize;
-      if (weights || uniformNotes) {
-        for (const node of r.nodes) {
-          const weight = weights?.get(node.id);
-          if (weight !== undefined) {
-            node.weight = weight;
-            weighted = true;
-          } else if (uniformNotes && layer.data.nodes[node.id]?.type !== 'tag') {
-            node.weight = 0;
-            weighted = true;
-          }
+      for (const node of r.nodes) {
+        if (weights?.has(node.id)) {
+          node.weight = weights.get(node.id)!;
+          weighted = true;
+        } else if (uniformNotes && layer.data.nodes[node.id]?.type !== 'tag') {
+          node.weight = 0;
+          weighted = true;
         }
       }
     }
@@ -774,8 +772,11 @@ export class NativeGraphs {
         // them took a fifth of each frame in a fully expanded vault.
         const arrows = r.fShowArrow, ids = session.focusIds, center = session.focusNode;
         r.fShowArrow = kind === 'broader' ? r.scale > 0.35 : kind === 'related' ? false : arrows;
-        session.drawing = !ids ? undefined : center && (link.source.id === center.id || link.target.id === center.id) ? center
-          : ids.has(link.source.id) && ids.has(link.target.id) ? null : FADED;
+        const inFocus = !!ids && ids.has(link.source.id) && ids.has(link.target.id);
+        session.drawing = !ids ? undefined
+          : !inFocus ? FADED
+          : center && (link.source.id === center.id || link.target.id === center.id) ? center
+          : link.source;
         try { original.render.call(link); } finally { r.fShowArrow = arrows; session.drawing = undefined; }
       };
     }
@@ -987,8 +988,9 @@ export class NativeGraphs {
   private paint(session: Session) {
     const settings = this.owner.settings, model = this.owner.model, tag = this.selected, resolved = session.resolved, data = session.data;
     // A selected tag collapsed out of sight has nothing to keep bright, so nothing fades.
-    const bright = settings.focus && model && tag && resolved?.visible.has(tag) && data
-      ? focusIds(data, resolved, model, tag, { descendants: settings.focusDescendants, notes: settings.focusNotes }) : undefined;
+    const bright = model && tag && resolved?.visible.has(tag) && data
+      ? focusIdsForMode({ model, base: session.base, layered: data, resolved, tag, mode: settings.focusMode })
+      : undefined;
     if (session.choice === 'mindmap') session.mindmap?.paint(tag ? resolved?.idOf.get(tag) : undefined, bright);
     const center = bright ? session.renderer.nodes.find(node => node.id === resolved!.idOf.get(tag!)) : undefined;
     if (!sameSet(bright, session.focusIds) || center !== session.focusNode) { session.focusIds = bright; session.focusNode = center; this.styleLinks(session); this.styleNodes(session); if (session.choice !== 'mindmap') session.renderer.changed(); }

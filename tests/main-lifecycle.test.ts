@@ -5,6 +5,7 @@ import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import { Ontology, isIncludedNote } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
+import * as focusMode from '../src/focus-mode.ts';
 import * as nodeSizing from '../src/node-sizing.ts';
 import * as view from 'tag-ontology/view';
 import * as palettes from '../src/palettes.ts';
@@ -222,6 +223,7 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
       : specifier === 'tag-ontology/view' ? { ...view }
       : specifier === './palettes.ts' ? { ...palettes }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './focus-mode.ts' ? { ...focusMode }
       : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology' ? { ...coreModule }
       : specifier === './graph3d.ts' ? { VIEW_3D: 'tag-ontology-3d', Graph3DView: class {} }
@@ -1289,7 +1291,7 @@ test('custom palette is restored after presets, other settings and restart', asy
   await root.colorChanged!('#123456');
   const custom = [...t.plugin.settings.hierarchyPalette];
   row.dropdownChanged!('blue-gradient'); await settle();
-  t.plugin.settings.focus = true; await t.plugin.saveSettings();
+  t.plugin.settings.focusMode = 'branch+notes'; await t.plugin.saveSettings();
   row.dropdownChanged!('custom'); await settle();
   assert.deepEqual([...t.plugin.settings.hierarchyPalette], custom);
   assert.equal(row.dropdownValue, 'custom');
@@ -1328,11 +1330,11 @@ test('modern and legacy settings keep the same sections, order and conditional v
   const expected = ['General', 'Language', 'Dictionary', 'Dictionary path', 'Kebab-case tag names', 'Colors', 'Color mode',
     'Palette', 'Level colors', 'My palettes', 'Color for tags outside the hierarchy', 'Colored sidebar titles',
     'Sidebar', 'Tag lists',
-    'Focus', 'Keep the selected tag focused', 'Its descendants', 'Include notes',
-    'Graph', 'Tag size mode', 'Tag size basis',
+    'Focus', 'Focus mode',
+    'Graph', 'Tag size mode', 'Tag size basis', 'Scale note size by links',
     'Additional views', 'Enable vertical tree', 'Enable horizontal tree', 'Enable 3D view (beta)', 'Enable ontology explorer (beta)'];
-  for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) for (const focus of [true, false]) {
-    Object.assign(t.plugin.settings, { customColors, hierarchyColors, focus });
+  for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) {
+    Object.assign(t.plugin.settings, { customColors, hierarchyColors });
     const modern = Array.from(tab.getSettingDefinitions()).flatMap(def => {
       assert.ok('type' in def && def.type === 'group');
       const group = def as SettingDefinitionGroup;
@@ -1340,8 +1342,8 @@ test('modern and legacy settings keep the same sections, order and conditional v
     });
     t.settingRows.length = 0; tab.display();
     const legacy = t.settingRows.filter(row => !row.settingEl.hidden && !/^\d+$/.test(row.name)).map(row => row.name);
-    assert.deepEqual(legacy, modern, JSON.stringify({ customColors, hierarchyColors, focus }));
-    if (customColors && hierarchyColors && focus) assert.deepEqual(modern, expected);
+    assert.deepEqual(legacy, modern, JSON.stringify({ customColors, hierarchyColors }));
+    if (customColors && hierarchyColors) assert.deepEqual(modern, expected);
     assert.deepEqual(t.settingRows.filter(row => row.heading).map(row => row.name), ['General', 'Dictionary', 'Colors', 'Sidebar', 'Focus', 'Graph', 'Additional views']);
   }
 });
@@ -1549,12 +1551,26 @@ test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings r
 
   const graphGroup = tab.getSettingDefinitions().find(def => (def as SettingDefinitionGroup).heading === 'Graph') as SettingDefinitionGroup | undefined;
   assert.ok(graphGroup);
-  assert.deepEqual([...graphGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['tagSizeMode', 'tagSizeBasis']);
+  assert.deepEqual([...graphGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['tagSizeMode', 'tagSizeBasis', 'noteLinkSize']);
+
+  const focusGroup = tab.getSettingDefinitions().find(def => (def as SettingDefinitionGroup).heading === 'Focus') as SettingDefinitionGroup | undefined;
+  assert.ok(focusGroup);
+  assert.deepEqual([...focusGroup.items!.map(i => 'control' in i ? i.control?.key : undefined)], ['focusMode']);
 
   t.plugin.native.calls.length = 0;
   t.plugin.native.linkedCalls.length = 0;
   await tab.setControlValue('tagSizeMode', 'cumulative');
   assert.equal(t.plugin.settings.tagSizeMode, 'cumulative');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await tab.setControlValue('focusMode', 'direct+notes');
+  assert.equal(t.plugin.settings.focusMode, 'direct+notes');
+  assert.equal(t.plugin.settings.focus, true);
+  assert.equal(t.plugin.settings.focusDescendants, false);
+  assert.equal(t.plugin.settings.focusNotes, true);
   assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
   assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 
@@ -1567,6 +1583,26 @@ test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings r
   t.plugin.native.linkedCalls.length = 0;
   await basisRow.dropdownChanged!('link');
   assert.equal(t.plugin.settings.tagSizeBasis, 'link');
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  const noteLinkRow = t.settingRows.find(row => row.name === 'Scale note size by links')!;
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await noteLinkRow.toggleChanged!(false);
+  assert.equal(t.plugin.settings.noteLinkSize, false);
+  assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
+  assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
+
+  const focusRow = t.settingRows.find(row => row.name === 'Focus mode')!;
+  assert.equal(focusRow.dropdownValue, 'direct+notes');
+  t.plugin.native.calls.length = 0;
+  t.plugin.native.linkedCalls.length = 0;
+  await focusRow.dropdownChanged!('branch');
+  assert.equal(t.plugin.settings.focusMode, 'branch');
+  assert.equal(t.plugin.settings.focus, true);
+  assert.equal(t.plugin.settings.focusDescendants, true);
+  assert.equal(t.plugin.settings.focusNotes, false);
   assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
   assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 });

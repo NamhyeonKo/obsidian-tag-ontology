@@ -156,7 +156,7 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
   const code = await transform(readFileSync(new URL('../src/native.ts', import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
   const module = new SourceTextModule(code.code, { context });
   await module.link(async specifier => {
-    if (specifier === './legend.ts' || specifier === './graph-modes.ts' || specifier === './node-sizing.ts') {
+    if (specifier === './legend.ts' || specifier === './graph-modes.ts' || specifier === './node-sizing.ts' || specifier === './focus-mode.ts') {
       const code = await transform(readFileSync(new URL('../src/' + specifier.slice(2), import.meta.url), 'utf8'), { loader: 'ts', target: 'es2022', format: 'esm' });
       return new SourceTextModule(code.code, { context });
     }
@@ -1204,7 +1204,7 @@ test('with custom colors the sidebar tags take the tag color, and the sidebar ti
 });
 
 test('Force leaves native node and note-link renderers untouched until Focus has a selection', async () => {
-  const t = await setup({ focus: true, expanded: ['cs', 'ml'] }); t.controller.attach();
+  const t = await setup({ focusMode: 'branch+notes', expanded: ['cs', 'ml'] }); t.controller.attach();
   const unchanged = () => {
     for (const node of t.renderer.nodes) assert.equal(node.render, t.renderSources.get(node));
     const note = t.renderer.links.find(l => l.source.id === 'A.md' && l.target.id === 'B.md')!;
@@ -1218,7 +1218,7 @@ test('Force leaves native node and note-link renderers untouched until Focus has
 });
 
 test('focus fades everything but the selected tag, the tags next to it and the chosen branch', async () => {
-  const t = await setup({ focus: true, expanded: ['cs', 'ml'] }); t.controller.attach();
+  const t = await setup({ focusMode: 'branch+notes', expanded: ['cs', 'ml'] }); t.controller.attach();
   const node = (id: string) => t.renderer.nodes.find(n => n.id === id)!;
   // The selected tag draws as hovered (it sees itself); the rest of what stays bright sees nothing highlighted.
   const bright = () => { for (const n of t.renderer.nodes) n.render!(); return t.renderer.nodes.filter(n => n.seen === null || n.seen === n).map(n => n.id).sort(); };
@@ -1227,27 +1227,27 @@ test('focus fades everything but the selected tag, the tags next to it and the c
   assert.equal(node('#cs').seen, node('#cs'), 'the selected tag looks hovered');
   const link = (s: string, d: string) => { const l = t.renderer.links.find(l => l.source.id === s && l.target.id === d)!; l.render(); return l.seen; };
   assert.equal(link('#cs', '#ml'), node('#cs'), 'its own links draw as hovered');
-  assert.equal(link('#ml', '#DL'), null, 'another link inside the bright set draws normally');
+  assert.equal((link('#ml', '#DL') as { id?: string } | null)?.id, '#ml', 'another link inside the bright set also draws accented');
   assert.notEqual(link('B.md', '#loose'), null, 'a link leaving it fades');
-  t.owner.settings.focusNotes = false; t.controller.refresh();
+  t.owner.settings.focusMode = 'branch'; t.controller.refresh();
   assert.deepEqual(bright(), ['#DL', '#crypto', '#cs', '#ml']);
-  Object.assign(t.owner.settings, { focusDescendants: false }); t.controller.refresh();
+  t.owner.settings.focusMode = 'neighbors'; t.controller.refresh();
   nodeClick(t, '#ml'); t.tick(400);
   assert.deepEqual(bright(), ['#DL', '#cs', '#ml'], 'the tags next to it: its parent and its children');
-  Object.assign(t.owner.settings, { focusDescendants: true, focusNotes: true }); t.controller.refresh();
+  t.owner.settings.focusMode = 'branch+notes'; t.controller.refresh();
   nodeClick(t, '#cs'); t.tick(400);
   t.renderer.dragNode = t.renderer.nodes.find(n => n.id === '#sec');
   t.renderer.nodes.find(n => n.id === '#cs')!.render!();
   assert.equal(t.renderer.nodes.find(n => n.id === '#cs')!.seen, t.renderer.dragNode, 'dragging or hovering wins');
   t.renderer.dragNode = null;
-  t.owner.settings.focus = false; t.controller.refresh();
+  t.owner.settings.focusMode = 'off'; t.controller.refresh();
   assert.equal(bright().length, t.renderer.nodes.length);
   t.controller.destroy();
   assert.equal(t.renderer.getHighlightNode, t.original.getHighlightNode);
 });
 
 test('focus on a tag collapsed out of sight fades nothing', async () => {
-  const t = await setup({ focus: true, expanded: ['cs'] }); t.controller.attach();
+  const t = await setup({ focusMode: 'branch+notes', expanded: ['cs'] }); t.controller.attach();
   nodeClick(t, '#ml');
   t.click('Collapse all');
   for (const n of t.renderer.nodes) n.render!();
@@ -2330,7 +2330,7 @@ test('static layouts fit once without scheduling a follow loop, while force keep
 });
 
 test('leaving force pauses the simulation worker, and mind map keeps the hidden native renderer idle', async () => {
-  const t = await setup({ focus: true });
+  const t = await setup({ focusMode: 'branch+notes' });
   t.controller.attach();
   t.layout('Vertical tree');
   assert.equal((t.renderer.worker.messages.at(-1) as { run?: boolean })?.run, false, 'switching force -> tree stops the worker');
@@ -2747,4 +2747,37 @@ test('2D Force and Tree layouts apply tagSizeMode and tagSizeBasis weights witho
   t.owner.settings.expanded = ['cs'];
   t.controller.refresh();
   assert.equal(nodeOf('#cs')?.weight, 5);
+});
+
+test('2D Focus fades note edges touching center when notes are unfocused, prevents collapsed direct+notes rollup leak, and applies noteLinkSize=false', async () => {
+  const t = await setup({ focusMode: 'neighbors', expanded: [] });
+  t.controller.attach();
+  nodeClick(t, '#cs');
+
+  const center = t.renderer.nodes.find(n => n.id === '#cs')!;
+  const noteEdge = t.renderer.links.find(l => l.source.id === 'A.md' && l.target.id === '#cs')!;
+  noteEdge.render();
+  assert.notEqual(noteEdge.seen, center, 'note -> center edge must NOT draw as center when notes are unfocused');
+  assert.notEqual(noteEdge.seen, null, 'note -> center edge must draw faded');
+
+  // direct+notes when #cs is collapsed: A.md and B.md belong to #DL/#crypto, not #cs directly, so they must stay faded.
+  t.owner.settings.focusMode = 'direct+notes';
+  t.controller.refresh();
+  const bright = () => {
+    for (const n of t.renderer.nodes) n.render!();
+    return t.renderer.nodes.filter(n => n.seen === null || n.seen === n).map(n => n.id).sort();
+  };
+  assert.deepEqual(bright(), ['#cs']);
+
+  // noteLinkSize=true leaves note weight untouched; noteLinkSize=false sets note weight = 0 and leaves tags untouched.
+  assert.equal(t.renderer.nodes.find(n => n.id === 'A.md')?.weight, undefined);
+  assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, undefined);
+  const changedBefore = t.renderer.changedCalls;
+  t.owner.settings.noteLinkSize = false;
+  t.controller.refresh();
+  assert.equal(t.renderer.nodes.find(n => n.id === 'A.md')?.weight, 0);
+  assert.equal(t.renderer.nodes.find(n => n.id === 'B.md')?.weight, 0);
+  assert.equal(t.renderer.nodes.find(n => n.id === 'C.md')?.weight, 0);
+  assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, undefined);
+  assert.ok(t.renderer.changedCalls > changedBefore);
 });

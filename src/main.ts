@@ -7,6 +7,7 @@ import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLD
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
+import { focusModeLabels } from './focus-mode.ts';
 import { tagSizingLabels } from './node-sizing.ts';
 
 export type { Settings } from './settings.ts';
@@ -616,6 +617,7 @@ class OntologySettingsTab extends PluginSettingTab {
   getSettingDefinitions(): SettingDefinitionItem[] {
     const custom = () => this.owner.settings.customColors;
     const palette = () => custom() && this.owner.settings.hierarchyColors;
+    const focusLabels = focusModeLabels();
     const sizing = tagSizingLabels();
     return [
       { type: 'group', heading: t('settings.general.heading'), items: [
@@ -639,11 +641,7 @@ class OntologySettingsTab extends PluginSettingTab {
         { name: t('settings.sidebar.tagList.name'), desc: t('settings.sidebar.tagList.desc'), control: { type: 'dropdown', key: 'tagListStyle', defaultValue: DEFAULT_SETTINGS.tagListStyle, options: { chips: t('settings.sidebar.tagList.chips'), list: t('settings.sidebar.tagList.list') } } },
       ] },
       { type: 'group', heading: t('settings.focus.heading'), items: [
-        { name: t('settings.focus.main.name'), desc: t('settings.focus.main.desc'), control: { type: 'toggle', key: 'focus', defaultValue: DEFAULT_SETTINGS.focus } },
-        { name: t('settings.focus.descendants.name'), desc: t('settings.focus.descendants.desc'), visible: () => this.owner.settings.focus,
-          control: { type: 'toggle', key: 'focusDescendants', defaultValue: DEFAULT_SETTINGS.focusDescendants } },
-        { name: t('settings.focus.notes.name'), desc: t('settings.focus.notes.desc'), visible: () => this.owner.settings.focus,
-          control: { type: 'toggle', key: 'focusNotes', defaultValue: DEFAULT_SETTINGS.focusNotes } },
+        { name: focusLabels.name, desc: focusLabels.desc, control: { type: 'dropdown', key: 'focusMode', defaultValue: DEFAULT_SETTINGS.focusMode, options: focusLabels.modes } },
       ] },
       { type: 'group', heading: this.graphHeading(), items: [
         { name: sizing.modeName, desc: sizing.modeDesc, control: { type: 'dropdown', key: 'tagSizeMode', defaultValue: DEFAULT_SETTINGS.tagSizeMode, options: sizing.modes } },
@@ -862,23 +860,12 @@ class OntologySettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName(t('settings.sidebar.tagList.name')).setDesc(t('settings.sidebar.tagList.desc')).addDropdown((dropdown) => {
       dropdown.addOption('chips', t('settings.sidebar.tagList.chips')).addOption('list', t('settings.sidebar.tagList.list')).setValue(this.owner.settings.tagListStyle).onChange(value => this.setControlValue('tagListStyle', value));
     });
+    const focusLabels = focusModeLabels();
     new Setting(containerEl).setName(t('settings.focus.heading')).setHeading();
-    const scope: Setting[] = [];
-    new Setting(containerEl).setName(t('settings.focus.main.name')).setDesc(t('settings.focus.main.desc')).addToggle((toggle) => {
-      toggle.setValue(this.owner.settings.focus).onChange((value) => {
-        for (const setting of scope) setting.settingEl.toggle(value);
-        return this.setControlValue('focus', value);
-      });
+    new Setting(containerEl).setName(focusLabels.name).setDesc(focusLabels.desc).addDropdown((dropdown) => {
+      for (const [optKey, label] of Object.entries(focusLabels.modes)) dropdown.addOption(optKey, label);
+      dropdown.setValue(this.owner.settings.focusMode).onChange(value => this.setControlValue('focusMode', value));
     });
-    for (const [key, nameKey, descKey] of [
-      ['focusDescendants', 'settings.focus.descendants.name', 'settings.focus.descendants.desc'],
-      ['focusNotes', 'settings.focus.notes.name', 'settings.focus.notes.desc'],
-    ] as const) {
-      scope.push(new Setting(containerEl).setName(t(nameKey)).setDesc(t(descKey)).addToggle((toggle) => {
-        toggle.setValue(this.owner.settings[key]).onChange(value => this.setControlValue(key, value));
-      }));
-    }
-    for (const setting of scope) setting.settingEl.toggle(this.owner.settings.focus);
     const sizing = tagSizingLabels();
     new Setting(containerEl).setName(this.graphHeading()).setHeading();
     for (const [key, name, desc, options] of [

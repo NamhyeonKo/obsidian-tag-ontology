@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm';
 import { transform } from 'esbuild';
 import * as settings from '../src/settings.ts';
+import * as focusMode from '../src/focus-mode.ts';
 import * as nodeSizing from '../src/node-sizing.ts';
 import * as view from 'tag-ontology/view';
 
@@ -180,6 +181,7 @@ async function setup(initial?: Partial<settings.Settings>) {
       setTooltip: (el: El, text: string) => { el.attrs['aria-label'] = text; },
     }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './focus-mode.ts' ? { ...focusMode }
       : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
@@ -385,4 +387,47 @@ test('Display section renders tagSizeMode and tagSizeBasis dropdowns, triggers t
   assert.equal(t.owner.settings.tagSizeMode, 'visible');
   assert.equal(t.owner.settings.tagSizeBasis, 'tag+link');
   assert.deepEqual(t.calls, ['resetAll']);
+});
+
+test('Display section renders noteLinkSize toggle and focusMode dropdown, syncs, and resets', async () => {
+  const t = await setup();
+  const noteLink = () => t.records.find(r => r.name === 'Scale note size by links')!;
+  const focus = () => t.records.find(r => r.name === 'Focus mode')!;
+
+  assert.equal(noteLink().kind, 'toggle');
+  assert.equal(noteLink().value, true);
+  assert.equal(focus().kind, 'dropdown');
+  assert.equal(focus().value, 'off');
+
+  const savesBefore = t.owner.saves;
+  noteLink().fire(false);
+  assert.equal(t.owner.settings.noteLinkSize, false);
+  assert.deepEqual(t.calls, ['display:tagSizing']);
+  assert.equal(t.owner.saves, savesBefore + 1);
+
+  t.calls.length = 0;
+  focus().fire('direct+notes');
+  assert.equal(t.owner.settings.focusMode, 'direct+notes');
+  assert.equal(t.owner.settings.focus, true);
+  assert.equal(t.owner.settings.focusDescendants, false);
+  assert.equal(t.owner.settings.focusNotes, true);
+  assert.deepEqual(t.calls, ['display:focus']);
+  assert.equal(t.owner.saves, savesBefore + 2);
+
+  // External update syncs both controls.
+  t.owner.settings.noteLinkSize = true;
+  t.owner.settings.focusMode = 'branch';
+  t.controls.sync();
+  assert.equal(noteLink().value, true);
+  assert.equal(focus().value, 'branch');
+
+  // Display Restore defaults resets noteLinkSize and focusMode.
+  noteLink().fire(false);
+  t.calls.length = 0;
+  const resets = t.records.filter(r => r.name === 'Restore defaults');
+  resets[1]!.fire();
+  assert.equal(t.owner.settings.noteLinkSize, true);
+  assert.equal(t.owner.settings.focusMode, 'off');
+  assert.equal(t.owner.settings.focus, false);
+  assert.deepEqual(t.calls, ['display:reset']);
 });

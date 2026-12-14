@@ -1,6 +1,6 @@
 import { renderDepthLegend } from './legend.ts';
 import { Component, ItemView, TFile, setIcon, setTooltip, type WorkspaceLeaf } from 'obsidian';
-import { applySearchFilter, arrowAt, buildLayer, cameraDepth, cssColorToHex, edgeKey, fitView, focusIds, fogRange, labelBounds, labelScale, linkTone, removeOrphans, springBack, t, tPlural, type EdgeKind, type NativeData, type Point3D, type StringMessageKey } from 'tag-ontology/view';
+import { applySearchFilter, arrowAt, buildLayer, cameraDepth, cssColorToHex, edgeKey, fitView, fogRange, labelBounds, labelScale, removeOrphans, springBack, t, tPlural, type EdgeKind, type NativeData, type Point3D, type StringMessageKey } from 'tag-ontology/view';
 import { graphModeBar } from './graph-modes.ts';
 import type { ForceGraph3DInstance } from '3d-force-graph';
 import type SpriteText from 'three-spritetext';
@@ -10,6 +10,7 @@ import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { Controls3D, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
 import { computeTagWeights, isDefaultTagSizing } from './node-sizing.ts';
+import { focusIdsForMode, focusLinkTone } from './focus-mode.ts';
 
 export const VIEW_3D = 'tag-ontology-3d';
 
@@ -81,7 +82,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private colors = FALLBACK;
   // The theme's interface font. A canvas can't read CSS variables, so the name is resolved here.
   private font = 'sans-serif';
-  private base?: NativeData; private baseKey?: string; private layer?: Layer;
+  private base?: NativeData; private baseKey?: string; private searched?: NativeData; private filtered?: NativeData; private layer?: Layer;
   private nodes = new Map<string, Node3D>(); private links: Link3D[] = [];
   // The node ids and links last handed to the library, to tell an edit that changes nothing it draws.
   private shape?: string;
@@ -284,6 +285,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
         if (changes.has('nodeSize') || changes.has('displayReset')) this.applyDisplay('nodeSize');
         if (changes.has('reset') || changes.has('displayReset') || changes.has('arrows')) this.applyDisplay('arrows');
         else if (changes.has('linkThickness')) this.applyDisplay('linkThickness');
+        if (changes.has('focus')) this.paint();
       }
       this.labelsDirty = true;
       if (changes.has('reset') || changes.has('dragTension')) this.syncDragMode();
@@ -315,7 +317,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       graph._destructor();
     }
     this.graph = undefined; this.litDots = undefined; this.fadedDots = undefined; this.thickLinks = undefined;
-    this.cylinder = undefined; this.thickLinkMaterial = undefined; this.baseKey = undefined;
+    this.cylinder = undefined; this.thickLinkMaterial = undefined; this.baseKey = undefined; this.searched = undefined; this.filtered = undefined;
     this.nodes.clear(); this.links = []; this.shape = undefined; this.labels = [];
     this.hover = undefined; this.lit = undefined;
     this.homes.clear(); this.springs.clear(); this.dragging = false; this.restoreAlphaMin = false; this.pendingRecolor = false; this.pendingSync3d.clear(); this.lastFrame = undefined; this.labelsDirty = true;
@@ -344,9 +346,9 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       this.baseKey = baseKey;
       this.base = this.owner.graphData({ attachments: filters.attachments, existingOnly: filters.existingOnly });
     }
-    const searched = applySearchFilter(this.base, filters.search);
+    const searched = this.searched = applySearchFilter(this.base, filters.search);
     const layer = this.layer = buildLayer(searched, model, { expanded: new Set(settings.expanded), showNotes: settings.showNotes, showRelated: settings.showRelated });
-    const filtered = filters.orphans ? layer.data : removeOrphans(layer.data);
+    const filtered = this.filtered = filters.orphans ? layer.data : removeOrphans(layer.data);
     const weights = isDefaultTagSizing(settings.tagSizeMode, settings.tagSizeBasis)
       ? undefined
       : computeTagWeights({
@@ -427,10 +429,17 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
         if (source === this.center) this.lit.add(target);
         if (target === this.center) this.lit.add(source);
       }
-    } else if (settings.focus && tag && model && layer?.resolved.visible.has(tag)) {
+    } else if (settings.focusMode !== 'off' && tag && model && layer?.resolved.visible.has(tag)) {
       // The selected tag looks hovered, as in 2D.
-      this.center = layer.resolved.idOf.get(tag);
-      this.lit = focusIds(layer.data, layer.resolved, model, tag, { descendants: settings.focusDescendants, notes: settings.focusNotes });
+      this.lit = focusIdsForMode({
+        model,
+        base: this.searched,
+        layered: this.filtered ?? layer.data,
+        resolved: layer.resolved,
+        tag,
+        mode: settings.focusMode,
+      });
+      if (this.lit) this.center = layer.resolved.idOf.get(tag);
     }
     this.dotsDirty = true;
     this.labelsDirty = true;
@@ -491,7 +500,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   }
 
   private lineColor(link: Link3D) {
-    const tone = linkTone(idOf(link.source), idOf(link.target), { center: this.center, lit: this.lit, hovered: !!this.hover });
+    const tone = focusLinkTone(idOf(link.source), idOf(link.target), { center: this.center, lit: this.lit, hovered: !!this.hover });
     return tone === 'accent' ? this.colors.accent : tone === 'faded' ? mix(this.colors.line, this.colors.background, 0.7) : this.colors.line;
   }
 
@@ -679,7 +688,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     const faded = new three.Color(fadedHex);
     const highlight = { center: this.center, lit: this.lit, hovered: !!this.hover };
     const toneColor = (link: Link3D) => {
-      const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
+      const tone = focusLinkTone(idOf(link.source), idOf(link.target), highlight);
       return tone === 'accent' ? accent : tone === 'faded' ? faded : normal;
     };
     if (this.displaySettings.linkThickness > 1 && this.thickLinks) {
@@ -687,7 +696,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       const accentRelated = new three.Color(mix(this.colors.accent, this.colors.background, 0.25));
       const fadedRelated = new three.Color(mix(fadedHex, this.colors.background, 0.25));
       this.links.forEach((link, index) => {
-        const tone = linkTone(idOf(link.source), idOf(link.target), highlight);
+        const tone = focusLinkTone(idOf(link.source), idOf(link.target), highlight);
         const c = link.kind === 'related'
           ? (tone === 'accent' ? accentRelated : tone === 'faded' ? fadedRelated : normalRelated)
           : (tone === 'accent' ? accent : tone === 'faded' ? faded : normal);
@@ -946,15 +955,20 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
       if (change === 'filters' || change === 'tagSizing' || change === 'displayReset' || change === 'reset') {
         this.pendingDraw = this.pendingDraw === 'refresh' ? 'refresh' : 'settings';
       }
-      if (change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.dotsDirty = true;
-      if (change === 'fade' || change === 'labels' || change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.labelsDirty = true;
+      if (change === 'nodeSize' || change === 'focus' || change === 'displayReset' || change === 'reset') this.dotsDirty = true;
+      if (change === 'fade' || change === 'labels' || change === 'focus' || change === 'nodeSize' || change === 'displayReset' || change === 'reset') this.labelsDirty = true;
       if (change !== 'filters' && change !== 'fade' && change !== 'labels' && change !== 'tagSizing') this.pendingSync3d.add(change);
-      if (!syncControls && (change === 'tagSizing' || change === 'displayReset' || change === 'reset')) this.owner.native.redraw2d?.('settings');
+      if (!syncControls && (change === 'tagSizing' || change === 'focus' || change === 'displayReset' || change === 'reset')) this.owner.native.redraw2d?.('settings');
       return;
     }
     if (change === 'filters') { this.draw('settings'); return; }
     if (change === 'tagSizing') {
       this.draw('settings');
+      if (!syncControls) this.owner.native.redraw2d?.('settings');
+      return;
+    }
+    if (change === 'focus') {
+      this.paint();
       if (!syncControls) this.owner.native.redraw2d?.('settings');
       return;
     }

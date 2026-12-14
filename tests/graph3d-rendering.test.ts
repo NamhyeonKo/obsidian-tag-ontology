@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Ontology } from 'tag-ontology';
 import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
+import * as focusMode from '../src/focus-mode.ts';
 import * as nodeSizing from '../src/node-sizing.ts';
 
 interface Node { id: string; x: number; y: number; z: number; degree?: number; weight?: number; radius: number }
@@ -32,6 +33,7 @@ async function setup(owner: object = {}) {
       : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './focus-mode.ts' ? { ...focusMode }
       : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
@@ -190,6 +192,7 @@ async function openCanvas(opts: {
   await controlsModule.link(specifier => {
     const exports = specifier === 'obsidian' ? obsidianExports
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './focus-mode.ts' ? { ...focusMode }
       : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
@@ -203,6 +206,7 @@ async function openCanvas(opts: {
       : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
+      : specifier === './focus-mode.ts' ? { ...focusMode }
       : specifier === './node-sizing.ts' ? { ...nodeSizing }
       : specifier === 'tag-ontology/view' ? { ...view }
       : {};
@@ -464,7 +468,7 @@ test('3D node labels are created lazily when visible, ignore pointer raycasts, a
 
   // Focus splits nodes between lit and faded instanced meshes and updates fadedDots.instanceColor cleanly.
   const painted = c as unknown as { paint(): void };
-  owner.settings.focus = true;
+  owner.settings.focusMode = 'branch+notes';
   (owner.native as { selectedTag?: string }).selectedTag = 'tag';
   c.setVisible(true);
   c.draw('refresh');
@@ -489,7 +493,7 @@ test('3D node labels are created lazily when visible, ignore pointer raycasts, a
   assert.equal(internal.litDots!.count, 2, 'focused tag and its note stay in litDots');
   assert.equal(internal.fadedDots!.count, 1, 'unfocused node moves to fadedDots');
   assert.ok(internal.fadedDots!.instanceColor, 'fadedDots acquires instanceColor when populated');
-  owner.settings.focus = false;
+  owner.settings.focusMode = 'off';
   painted.paint();
   assert.equal(internal.litDots!.count, 3);
   assert.equal(internal.fadedDots!.count, 0, 'clearing focus empties fadedDots');
@@ -1239,5 +1243,73 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D redraw2d, and draw(settin
   assert.equal(toggleValues.get('Tag size basis'), 'tag+link');
   canvas.setVisible(true);
   assert.equal(canvas.nodes.get('#ai')?.weight, 3); // 1 descendant + 2 notes
+  canvas.onunload();
+});
+
+test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollup leak, and supports noteLinkSize toggle', async () => {
+  const model = new Ontology({
+    ai: { description: '', broader: [] },
+    llm: { description: '', broader: ['ai'] },
+    ml: { description: '', broader: [], related: ['ai'] },
+  }, [
+    { path: 'Direct.md', tags: ['ai'] },
+    { path: 'Child.md', tags: ['llm'] },
+    { path: 'Other.md', tags: ['ml'] },
+  ]);
+  const { graph } = stubGraph();
+  const syncCalls: string[] = [];
+  const redraw2dCalls: string[] = [];
+  const owner = {
+    model,
+    settings: structuredClone(settings.DEFAULT_SETTINGS),
+    saveState() {},
+    native: {
+      selectedTag: 'ai' as string | undefined,
+      renderPanel() {}, link() {}, unlink() {},
+      isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
+      sync3d(_src: unknown, change: string) { syncCalls.push(change); },
+      redraw2d(op: string) { redraw2dCalls.push(op); },
+    },
+    tagColor: () => '#123456',
+    app: { workspace: { on: () => () => {} } },
+    graphData: () => ({
+      nodes: {
+        'Direct.md': { type: '', links: { '#ai': true } },
+        'Child.md': { type: '', links: { '#llm': true } },
+        'Other.md': { type: '', links: { '#ml': true } },
+        '#ai': { type: 'tag', links: {} },
+        '#llm': { type: 'tag', links: {} },
+        '#ml': { type: 'tag', links: {} },
+      },
+      numLinks: 3,
+    }),
+  };
+  const { canvas, toggles } = await openCanvas({ owner, fakeGraph: graph });
+  const internal = canvas as unknown as { lit?: Set<string>; lineColor(l: { source: string; target: string; kind: string }): string };
+
+  // Set focusMode = 'neighbors' via Controls3D: #ai + #ml are lit, notes are NOT lit.
+  toggles.get('Focus mode')!('neighbors');
+  assert.equal(owner.settings.focusMode, 'neighbors');
+  assert.deepEqual([...internal.lit!].sort(), ['#ai', '#ml']);
+  assert.deepEqual(syncCalls, ['focus']);
+  assert.deepEqual(redraw2dCalls, ['settings']);
+
+  // Regression: Direct.md -> #ai edge is faded (NOT accent) because Direct.md is not in lit!
+  const directEdgeColor = internal.lineColor({ source: 'Direct.md', target: '#ai', kind: 'note' });
+  const tagEdgeColor = internal.lineColor({ source: '#ai', target: '#ml', kind: 'related' });
+  assert.notEqual(directEdgeColor, tagEdgeColor);
+  assert.notEqual(directEdgeColor, '#8b6cef');
+
+  // direct+notes when collapsed: only Direct.md is lit, NOT Child.md (no collapsed rollup leak).
+  toggles.get('Focus mode')!('direct+notes');
+  assert.deepEqual([...internal.lit!].sort(), ['#ai', '#ml', 'Direct.md']);
+
+  // noteLinkSize toggle: true uses degree (1), false sets note weight = 0 and uniform radius.
+  assert.equal(canvas.nodes.get('Direct.md')?.weight, 1);
+  toggles.get('Scale note size by links')!(false);
+  assert.equal(owner.settings.noteLinkSize, false);
+  assert.equal(canvas.nodes.get('Direct.md')?.weight, 0);
+  assert.ok(Math.abs(canvas.nodes.get('Direct.md')!.radius - 1.4 * owner.settings.display3d.nodeSize) < 1e-6);
+  assert.ok(syncCalls.includes('tagSizing'));
   canvas.onunload();
 });

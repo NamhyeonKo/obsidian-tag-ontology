@@ -24,9 +24,9 @@ test('plugin settings are the view settings plus the Obsidian-only fields', () =
     dictionaryPath: 'Tag-Dictionary.json', locationNoticeShown: true };
   assert.deepEqual(sanitizeSettings(legacy, '.obsidian'),
     { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true,
-      tagSizeMode: 'visible', tagSizeBasis: 'tag+link' });
+      tagSizeMode: 'visible', tagSizeBasis: 'tag+link', noteLinkSize: true, focusMode: 'off' });
   assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false,
-    tagSizeMode: 'visible', tagSizeBasis: 'tag+link' });
+    tagSizeMode: 'visible', tagSizeBasis: 'tag+link', noteLinkSize: true, focusMode: 'off' });
   assert.deepEqual(sanitizeSettings(null, '.obsidian'), DEFAULT_SETTINGS);
 });
 
@@ -40,4 +40,28 @@ test('sanitizes tagSizeMode and tagSizeBasis with defaults', () => {
   const invalid = sanitizeSettings({ tagSizeMode: 'invalid', tagSizeBasis: 123 }, '.obsidian');
   assert.equal(invalid.tagSizeMode, 'visible');
   assert.equal(invalid.tagSizeBasis, 'tag+link');
+});
+
+test('sanitizes focusMode with legacy migration and noteLinkSize toggle', () => {
+  assert.equal(DEFAULT_SETTINGS.focusMode, 'off');
+  assert.equal(DEFAULT_SETTINGS.noteLinkSize, true);
+
+  const migratedBranchNotes = sanitizeSettings({ focus: true, focusDescendants: true, focusNotes: true }, '.obsidian');
+  assert.equal(migratedBranchNotes.focusMode, 'branch+notes');
+
+  const migratedDirectNotes = sanitizeSettings({ focus: true, focusDescendants: false, focusNotes: true }, '.obsidian');
+  assert.equal(migratedDirectNotes.focusMode, 'direct+notes');
+
+  const explicitBranch = sanitizeSettings({ focusMode: 'branch' }, '.obsidian');
+  assert.equal(explicitBranch.focusMode, 'branch');
+  assert.equal(explicitBranch.focus, true);
+  assert.equal(explicitBranch.focusDescendants, true);
+  assert.equal(explicitBranch.focusNotes, false);
+
+  const explicitOff = sanitizeSettings({ focusMode: 'off', focus: true }, '.obsidian');
+  assert.equal(explicitOff.focusMode, 'off');
+  assert.equal(explicitOff.focus, false);
+
+  assert.equal(sanitizeSettings({ noteLinkSize: false }, '.obsidian').noteLinkSize, false);
+  assert.equal(sanitizeSettings({ noteLinkSize: 'no' }, '.obsidian').noteLinkSize, true);
 });
