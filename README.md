@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Tag Ontology" width="128" height="128">
+</p>
+
 # Tag Ontology
 
 [![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
