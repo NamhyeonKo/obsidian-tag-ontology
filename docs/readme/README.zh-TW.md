@@ -1,4 +1,6 @@
-![Tag Ontology — 專為 Obsidian 打造的標籤知識圖譜](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/banner.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
+</p>
 
 # Tag Ontology
 
