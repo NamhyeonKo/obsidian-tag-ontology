@@ -834,7 +834,7 @@ test('display3d.linkThickness switches between thin line opacity and InstancedMe
   assert.equal(canvas.lines.visible, true);
   assert.equal(canvas.dashes.visible, true);
   assert.equal(canvas.thickLinks?.visible, false);
-  assert.equal((canvas.lines.material as THREE.LineBasicMaterial).opacity, 0.8);
+  assert.equal((canvas.lines.material as THREE.LineBasicMaterial).opacity, 1);
 
   toggles.get('Link thickness')!(0.25);
   assert.equal((canvas.lines.material as THREE.LineBasicMaterial).opacity, 0.25);
@@ -904,7 +904,7 @@ test('display3d.nodeSize updates radii live and display3d.textFadeThreshold scal
   node.x = 0; node.y = 0; node.z = 0;
   const beforeRadius = node.radius;
   const beforeCalls = graphDataCalls;
-  toggles.get('Node size')!(2.4);
+  toggles.get('Node size')!(3);
   assert.equal(graphDataCalls, beforeCalls, 'nodeSize does not rebuild base graphData');
   assert.ok(Math.abs(node.radius - beforeRadius * 3) < 1e-6);
 
@@ -1022,7 +1022,7 @@ test('background sync3d flushes dragTension, forces, and nodeSize without rebuil
   canvas.sync3d('dragTension');
   owner.settings.forces3d = { ...owner.settings.forces3d, repel: 12 };
   canvas.sync3d('forces');
-  owner.settings.display3d = { ...owner.settings.display3d, nodeSize: 1.6 };
+  owner.settings.display3d = { ...owner.settings.display3d, nodeSize: 2 };
   canvas.sync3d('nodeSize');
   canvas.setVisible(true);
 
@@ -1140,8 +1140,16 @@ test('3D tag node sizing modes update node radii while keeping degree for linkFo
   const { canvas, toggles } = await openCanvas({ owner, fakeGraph: graph });
   const radiusFor = (w: number, nodeSize = owner.settings.display3d.nodeSize) => (1.4 + Math.sqrt(w) * 0.3) * nodeSize;
 
-  // Default (visible + tag+link): #ai collapsed sees N1, N2, N3 + #ml = 4.
+  // Default (cumulative + tag): #ai collapsed sees 2 descendants (llm, rag) + 1 related (#ml) = 3; degree stays 4.
   const ai = () => canvas.nodes.get('#ai')!;
+  assert.equal(ai().degree, 4);
+  assert.equal(ai().weight, 3);
+  assert.ok(Math.abs(ai().radius - radiusFor(3)) < 1e-6);
+
+  // Switch to visible + tag+link: #ai collapsed sees N1, N2, N3 + #ml = 4.
+  owner.settings.tagSizeMode = 'visible';
+  owner.settings.tagSizeBasis = 'tag+link';
+  canvas.draw('settings');
   assert.equal(ai().degree, 4);
   assert.equal(ai().weight, 4);
   assert.ok(Math.abs(ai().radius - radiusFor(4)) < 1e-6);
@@ -1214,14 +1222,14 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D reweight2d, skips graphDa
   const radiusFor = (w: number) => (1.4 + Math.sqrt(w) * 0.3) * owner.settings.display3d.nodeSize;
   const graphDataAfterOpen = graphDataCalls;
 
-  // Initial visible + tag+link: #ai weight = 2 (N1, N2).
-  assert.equal(canvas.nodes.get('#ai')?.weight, 2);
-
-  // User changes Tag size mode via Controls3D Display panel -> expanded.
-  toggles.get('Tag size mode')!('expanded');
-  assert.equal(owner.settings.tagSizeMode, 'expanded');
+  // Initial default (cumulative + tag): #ai weight = 1 (descendant llm).
   assert.equal(canvas.nodes.get('#ai')?.weight, 1);
-  assert.ok(Math.abs(canvas.nodes.get('#ai')!.radius - radiusFor(1)) < 1e-6);
+
+  // User changes Tag size mode via Controls3D Display panel -> visible (tag only, collapsed -> 0 tag edges).
+  toggles.get('Tag size mode')!('visible');
+  assert.equal(owner.settings.tagSizeMode, 'visible');
+  assert.equal(canvas.nodes.get('#ai')?.weight, 0);
+  assert.ok(Math.abs(canvas.nodes.get('#ai')!.radius - radiusFor(0)) < 1e-6);
   assert.equal(syncCalls.length, 1);
   assert.equal((syncCalls[0] as [unknown, string])[1], 'tagSizing');
   assert.equal(reweight2dCalls, 1);

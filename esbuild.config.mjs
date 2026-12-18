@@ -1,14 +1,31 @@
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { licenseNotice } from './scripts/notices.mjs';
+
+const stripForceGraphStyleInject = {
+  name: 'strip-force-graph-style-inject',
+  setup(pluginBuild) {
+    pluginBuild.onLoad({ filter: /force-graph[\\/]dist[\\/]force-graph\.mjs$/ }, async args => {
+      const src = await readFile(args.path, 'utf8');
+      return { contents: src.replace('styleInject(css_248z);', ''), loader: 'js' };
+    });
+  },
+};
+
 const result = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
   external: ['obsidian'],
-  // three-render-objects imports the WebGPU renderer and three-forcegraph the ngraph engine, which the 3D view never uses
-  // (see the stubs).
-  alias: { 'three/webgpu': './src/webgpu-stub.ts', 'ngraph.forcelayout': './src/ngraph-stub.ts' },
+  // three-render-objects imports the WebGPU renderer, three-forcegraph the ngraph engine, and force-graph float-tooltip,
+  // none of which are used at runtime (see the stubs).
+  alias: {
+    'three/webgpu': './src/webgpu-stub.ts',
+    'ngraph.forcelayout': './src/ngraph-stub.ts',
+    'float-tooltip': './src/noop-tooltip.ts',
+  },
+  plugins: [stripForceGraphStyleInject],
   format: 'cjs',
   target: 'es2021',
   charset: 'utf8',

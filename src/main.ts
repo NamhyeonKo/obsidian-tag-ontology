@@ -1,9 +1,10 @@
-import { ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, getAllTags, getLanguage, moment, requireApiVersion, type App, type ColorComponent, type DropdownComponent, type SettingDefinitionItem, type TextComponent, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Modal, Notice, Platform, Plugin, PluginSettingTab, Setting, TFile, getAllTags, getLanguage, moment, requireApiVersion, type App, type ColorComponent, type DropdownComponent, type SettingDefinitionItem, type TextComponent, type WorkspaceLeaf } from 'obsidian';
 import { DEFAULT_SETTINGS, sanitizeSettings, type Settings } from './settings.ts';
 import { fillPaletteSelect } from './palettes.ts';
 import { NativeGraphs, PANEL_VIEW } from './native.ts';
 import { Ontology, apply, conflicts, isIncludedNote, serialize, usage, type Change, type Note, type RawDictionary, type Usage } from 'tag-ontology';
 import { AUTOMATIC_DICTIONARIES, LOCALE_LABELS, PaletteValidationError, TOW_FOLDER_DICTIONARY, choosePalette as paletteChoice, cssColorToHex, deletePalette as deletedPalette, editPalette, getLocale, hierarchyColor, isHiddenPath, isValidDictionaryPath, paletteSelection, resizePalette as resizedPalette, resolveLocale, samePalette, savePalette as namedPalette, setLocale, t, tPlural, vaultData, type FocusMode, type NativeData, type TagSizeBasis, type TagSizeMode } from 'tag-ontology/view';
+import { Graph2DView, VIEW_GRAPH } from './graph2d.ts';
 import { Graph3DView, VIEW_3D } from './graph3d.ts';
 import { ExplorerView, VIEW_EXPLORER } from './explorer.ts';
 import type { GraphMode } from './graph-modes.ts';
@@ -58,6 +59,7 @@ export default class TagOntologyPlugin extends Plugin {
     await this.resolveDictionary();
     if (this.disposed) return;
     this.registerView(PANEL_VIEW, leaf => new DictionaryView(leaf, this));
+    this.registerView(VIEW_GRAPH, leaf => new Graph2DView(leaf, this));
     this.registerView(VIEW_3D, leaf => new Graph3DView(leaf, this));
     this.registerView(VIEW_EXPLORER, leaf => new ExplorerView(leaf, this));
     this.addRibbonIcon(ICON, t('commands.ribbonOpen'), () => { void this.openView(); });
@@ -443,6 +445,10 @@ export default class TagOntologyPlugin extends Plugin {
     this.settingsTab?.syncPaletteControls();
   }
 
+  useCoreGraph(): boolean {
+    return !Platform?.isMobile && this.settings.integrateCoreGraph;
+  }
+
   async openView(graph?: GraphMode | '2d', newTab = false, source?: WorkspaceLeaf): Promise<void> {
     if (this.disposed) return;
     try {
@@ -455,10 +461,11 @@ export default class TagOntologyPlugin extends Plugin {
         : this.native.lastGraphMode === 'explorer' && this.settings.enableExplorer ? 'explorer'
         : '2d'
       );
+      const viewType = this.useCoreGraph() ? 'graph' : VIEW_GRAPH;
       const active = this.app.workspace.getActiveViewOfType(ItemView)?.leaf;
-      const existing = newTab ? undefined : source ?? this.app.workspace.getLeavesOfType('graph').find(leaf => leaf === active) ?? this.app.workspace.getLeavesOfType('graph')[0];
+      const existing = newTab ? undefined : source ?? this.app.workspace.getLeavesOfType(viewType).find(leaf => leaf === active) ?? this.app.workspace.getLeavesOfType(viewType)[0];
       const leaf = existing ?? this.app.workspace.getLeaf('tab');
-      if (!existing || leaf.view.getViewType() !== 'graph') await leaf.setViewState({ type: 'graph', active: true });
+      if (!existing || leaf.view.getViewType() !== viewType) await leaf.setViewState({ type: viewType, active: true });
       if (this.disposed) return;
       // Attaches like attach() and also redraws the sidebar, which may still show a failure this load cleared.
       this.native.refresh(false);
@@ -673,6 +680,7 @@ class OntologySettingsTab extends PluginSettingTab {
         { name: t('settings.graph.noteLinkSize.name'), desc: t('settings.graph.noteLinkSize.desc'), control: { type: 'toggle', key: 'noteLinkSize', defaultValue: DEFAULT_SETTINGS.noteLinkSize } },
       ] },
       { type: 'group', heading: t('settings.views.heading'), items: [
+        { name: t('settings.views.integrateCoreGraph.name'), desc: t('settings.views.integrateCoreGraph.desc'), visible: () => !Platform?.isMobile, control: { type: 'toggle', key: 'integrateCoreGraph', defaultValue: DEFAULT_SETTINGS.integrateCoreGraph } },
         { name: t('settings.views.tree.name'), desc: t('settings.views.tree.desc'), control: { type: 'toggle', key: 'enableTree', defaultValue: DEFAULT_SETTINGS.enableTree } },
         { name: t('settings.views.treeHorizontal.name'), desc: t('settings.views.treeHorizontal.desc'), control: { type: 'toggle', key: 'enableTreeHorizontal', defaultValue: DEFAULT_SETTINGS.enableTreeHorizontal } },
         { name: t('settings.views.graph3d.name'), desc: t('settings.views.graph3d.desc'), control: { type: 'toggle', key: 'enable3d', defaultValue: DEFAULT_SETTINGS.enable3d } },
@@ -903,6 +911,10 @@ class OntologySettingsTab extends PluginSettingTab {
       toggle.setValue(this.owner.settings.noteLinkSize).onChange(value => this.setControlValue('noteLinkSize', value));
     });
     new Setting(containerEl).setName(t('settings.views.heading')).setHeading();
+    if (!Platform?.isMobile) {
+      new Setting(containerEl).setName(t('settings.views.integrateCoreGraph.name')).setDesc(t('settings.views.integrateCoreGraph.desc'))
+        .addToggle(toggle => toggle.setValue(this.owner.settings.integrateCoreGraph).onChange(value => this.setControlValue('integrateCoreGraph', value)));
+    }
     for (const [key, nameKey, descKey] of [
       ['enableTree', 'settings.views.tree.name', 'settings.views.tree.desc'],
       ['enableTreeHorizontal', 'settings.views.treeHorizontal.name', 'settings.views.treeHorizontal.desc'],

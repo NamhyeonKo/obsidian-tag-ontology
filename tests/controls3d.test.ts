@@ -342,13 +342,13 @@ test('Display section renders tagSizeMode and tagSizeBasis dropdowns, triggers t
   assert.ok(modeIdx > labelIdx && modeIdx < displayResetIdx, 'Tag size mode is in Display section');
   assert.ok(basisIdx > labelIdx && basisIdx < displayResetIdx, 'Tag size basis is in Display section');
   assert.equal(mode().kind, 'dropdown');
-  assert.equal(mode().value, 'visible');
+  assert.equal(mode().value, 'cumulative');
   assert.equal(basis().kind, 'dropdown');
-  assert.equal(basis().value, 'tag+link');
+  assert.equal(basis().value, 'tag');
 
   const savesBefore = t.owner.saves;
-  mode().fire('cumulative');
-  assert.equal(t.owner.settings.tagSizeMode, 'cumulative');
+  mode().fire('visible');
+  assert.equal(t.owner.settings.tagSizeMode, 'visible');
   assert.deepEqual(t.calls, ['display:tagSizing']);
   assert.equal(t.owner.saves, savesBefore + 1);
 
@@ -360,28 +360,28 @@ test('Display section renders tagSizeMode and tagSizeBasis dropdowns, triggers t
 
   // External settings update syncs both dropdowns.
   t.owner.settings.tagSizeMode = 'expanded';
-  t.owner.settings.tagSizeBasis = 'tag';
+  t.owner.settings.tagSizeBasis = 'tag+link';
   t.controls.sync();
   assert.equal(mode().value, 'expanded');
-  assert.equal(basis().value, 'tag');
+  assert.equal(basis().value, 'tag+link');
 
   // Display Restore defaults resets tagSizeMode and tagSizeBasis.
   t.calls.length = 0;
   const resets = t.records.filter(r => r.name === 'Restore defaults');
   resets[1]!.fire();
-  assert.equal(t.owner.settings.tagSizeMode, 'visible');
-  assert.equal(t.owner.settings.tagSizeBasis, 'tag+link');
-  assert.equal(mode().value, 'visible');
-  assert.equal(basis().value, 'tag+link');
+  assert.equal(t.owner.settings.tagSizeMode, 'cumulative');
+  assert.equal(t.owner.settings.tagSizeBasis, 'tag');
+  assert.equal(mode().value, 'cumulative');
+  assert.equal(basis().value, 'tag');
   assert.deepEqual(t.calls, ['display:reset']);
 
   // Header mod-reset also resets tagSizeMode and tagSizeBasis.
-  mode().fire('cumulative');
+  mode().fire('visible');
   basis().fire('link');
   t.calls.length = 0;
   t.panel.all().find(el => el.classes.has('mod-reset'))!.events.get('click')?.[0]?.();
-  assert.equal(t.owner.settings.tagSizeMode, 'visible');
-  assert.equal(t.owner.settings.tagSizeBasis, 'tag+link');
+  assert.equal(t.owner.settings.tagSizeMode, 'cumulative');
+  assert.equal(t.owner.settings.tagSizeBasis, 'tag');
   assert.deepEqual(t.calls, ['resetAll']);
 });
 
