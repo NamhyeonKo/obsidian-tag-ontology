@@ -99,10 +99,10 @@ button.tag-ontology-open-graph:hover {
 .tag-ontology-panel li a:not(.tag):hover { color: var(--text-accent); text-decoration: underline; }
 /* The 3D view: the WebGL canvas fills the tab under the same toolbar and status line as 2D. */
 .tag-ontology-3d { position: relative; width: 100%; height: 100%; padding: 0; overflow: hidden; }
-.tag-ontology-3d-stage { position: absolute; inset: 0; }
+.tag-ontology-3d-stage { position: absolute; inset: 0; touch-action: none; }
 .tag-ontology-3d.is-pointing { cursor: pointer; }
 .tag-ontology-explorer { position: relative; width: 100%; height: 100%; padding: 0; overflow: hidden; }
-.tag-ontology-explorer-stage { position: absolute; inset: 0; }
+.tag-ontology-explorer-stage { position: absolute; inset: 0; touch-action: none; }
 .tag-ontology-explorer-start { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 3; width: min(360px, calc(100% - 32px)); max-height: calc(80% - 32px); overflow-y: auto; text-align: center; }
 .tag-ontology-explorer-start[hidden] { display: none; }
 .tag-ontology-explorer-start input { width: 100%; margin: 8px 0; }
@@ -163,7 +163,7 @@ button.tag-ontology-open-graph:hover {
 .tag-ontology-palette-error { color: var(--text-error); }
 /* The fourth layout keeps the core graph's data and toolbar, with an accessible mind map over its canvas. */
 .tag-ontology-mindmap { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--background-primary); }
-.tag-ontology-mindmap-stage { position: absolute; inset: 0; }
+.tag-ontology-mindmap-stage { position: absolute; inset: 0; touch-action: none; }
 .tag-ontology-mindmap-layer { position: absolute; inset: 0; pointer-events: none; transform-origin: 0 0; }
 .tag-ontology-mindmap-layer.is-moving { will-change: transform; }
 .tag-ontology-mindmap-lines { position: absolute; width: 1px; height: 1px; overflow: visible; }
@@ -192,14 +192,25 @@ button.tag-ontology-open-graph:hover {
 .tag-ontology-standalone { position: relative; padding: 0; overflow: hidden; }
 .tag-ontology-standalone.has-embedded-graph > :not(.tag-ontology-mode) { visibility: hidden; pointer-events: none; }
 .tag-ontology-2d { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--background-primary); }
-.tag-ontology-2d-stage { position: absolute; inset: 0; }
+.tag-ontology-2d-stage { position: absolute; inset: 0; touch-action: none; }
 .tag-ontology-2d.is-pointing { cursor: pointer; }
 .force-graph-container canvas { display: block; user-select: none; outline: none; }
 .force-graph-container .clickable { cursor: pointer; }
 .force-graph-container .grabbable { cursor: grab; }
 .force-graph-container .grabbable:active { cursor: grabbing; }
 .graph-controls.tag-ontology-graph-controls { z-index: 3; }
-.graph-controls.tag-ontology-graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
+.graph-controls.tag-ontology-graph-controls.is-mobile {
+  width: min(260px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body.is-mobile .tag-ontology-overlay {
+  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  gap: 8px;
+}
+body.is-mobile .tag-ontology-icon { width: 38px; height: 38px; }
+body.is-mobile .tag-ontology-mindmap-node .tag-ontology-mindmap-toggle { width: 32px; }
 .graph-controls.tag-ontology-graph-controls .tree-item-self.mod-collapsible { align-items: center; }
 .graph-controls.tag-ontology-graph-controls .tree-item-self.mod-collapsible .tree-item-inner { flex: 1; min-width: 0; }
 .graph-controls.tag-ontology-graph-controls button.tag-ontology-section-reset {
