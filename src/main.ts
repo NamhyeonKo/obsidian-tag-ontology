@@ -33,6 +33,7 @@ export default class TagOntologyPlugin extends Plugin {
   // True until data.json exists: a fresh install, used once to turn on the core graph's Tags filter.
   firstRun = false;
   private refreshTimer?: number;
+  private saveTimer?: number;
   private dictionaryMtime?: number;
   private dictionarySize?: number;
   private dictionaryMtimePath?: string;
@@ -360,6 +361,12 @@ export default class TagOntologyPlugin extends Plugin {
     await this.saveData({ ...this.settings, expanded: [...this.native.savedExpanded] });
   }
 
+  // Graph panel sliders change settings many times a second; data.json is written once they settle.
+  saveStateSoon(): void {
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => { this.saveTimer = undefined; void this.saveState(); }, 500);
+  }
+
   async setPaletteColor(depth: number, color: string): Promise<void> {
     const palette = this.settings.hierarchyPalette;
     if (!Number.isInteger(depth) || depth < 0 || depth >= palette.length || !/^#[0-9a-f]{6}$/i.test(color) || palette[depth] === color) return;
@@ -532,6 +539,7 @@ export default class TagOntologyPlugin extends Plugin {
   onunload(): void {
     this.disposed = true;
     if (this.refreshTimer) window.clearTimeout(this.refreshTimer);
+    if (this.saveTimer) { window.clearTimeout(this.saveTimer); void this.saveState(); }
     this.native.destroy();
   }
 }

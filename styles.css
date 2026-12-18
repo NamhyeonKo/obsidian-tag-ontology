@@ -206,16 +206,16 @@ button.tag-ontology-open-graph:hover {
 .force-graph-container .clickable { cursor: pointer; }
 .force-graph-container .grabbable { cursor: grab; }
 .force-graph-container .grabbable:active { cursor: grabbing; }
-.tag-ontology-standalone .graph-controls { z-index: 3; }
-.tag-ontology-standalone .graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
-.tag-ontology-standalone .tree-item-children[hidden],
-.tag-ontology-standalone .graph-controls .setting-item[hidden] { display: none; }
-.tag-ontology-standalone .graph-controls .setting-item.mod-dropdown { flex-direction: column; align-items: stretch; gap: 4px; }
-.tag-ontology-standalone .graph-controls .setting-item.mod-dropdown .setting-item-control,
-.tag-ontology-standalone .graph-controls .setting-item.mod-dropdown select.dropdown { width: 100%; max-width: 100%; }
-.tag-ontology-standalone .graph-controls .setting-item.mod-slider .setting-item-control { display: flex; align-items: center; gap: 10px; width: 100%; }
-.tag-ontology-standalone .graph-controls .tag-ontology-slider-value { flex: none; min-width: 3.1em; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.tag-ontology-standalone .graph-controls input.slider {
+.graph-controls.tag-ontology-graph-controls { z-index: 3; }
+.graph-controls.tag-ontology-graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
+.graph-controls.tag-ontology-graph-controls .tree-item-children[hidden],
+.graph-controls.tag-ontology-graph-controls .setting-item[hidden] { display: none; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown { flex-direction: column; align-items: stretch; gap: 4px; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown .setting-item-control,
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown select.dropdown { width: 100%; max-width: 100%; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-slider .setting-item-control { display: flex; align-items: center; gap: 10px; width: 100%; }
+.graph-controls.tag-ontology-graph-controls .tag-ontology-slider-value { flex: none; min-width: 3.1em; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.graph-controls.tag-ontology-graph-controls input.slider {
   flex: 1;
   min-width: 0;
   background: linear-gradient(

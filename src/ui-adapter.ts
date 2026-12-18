@@ -10,6 +10,7 @@ import {
 } from '@tag-ontology/ui/adapter';
 import { cssColorToHex } from 'tag-ontology/view';
 import type TagOntologyPlugin from './main.ts';
+import { TagSuggest } from './search.ts';
 
 /** Thin Obsidian host adapter bridging shared `@tag-ontology/ui` views to Obsidian native APIs and theme variables. */
 export function createObsidianGraphAdapter(owner: TagOntologyPlugin, container?: HTMLElement): GraphHostAdapter {
@@ -26,6 +27,7 @@ export function createObsidianGraphAdapter(owner: TagOntologyPlugin, container?:
     showContextMenu(trigger: ContextMenuTrigger, items: readonly ContextMenuItem[]): void {
       const menu = new Menu();
       for (const entry of items) {
+        if (entry.separatorBefore) menu.addSeparator();
         menu.addItem(item => {
           item.setTitle(entry.label);
           if (entry.icon) item.setIcon(entry.icon);
@@ -33,6 +35,10 @@ export function createObsidianGraphAdapter(owner: TagOntologyPlugin, container?:
         });
       }
       menu.showAtPosition({ x: trigger.clientX, y: trigger.clientY });
+    },
+    attachSearchSuggest(input, source, choose): () => void {
+      const suggest = new TagSuggest(owner.app, input, source, choose);
+      return () => { suggest.close(); };
     },
     readTheme(doc: Document): ResolvedTheme {
       const win = doc.defaultView;

@@ -7,6 +7,41 @@ import * as THREE from 'three';
 import { Ontology } from 'tag-ontology';
 import * as view from 'tag-ontology/view';
 import * as settings from '../src/settings.ts';
+import * as controls3d from '../src/controls3d.ts';
+
+type Patch = Record<string, unknown>;
+interface PanelCallbacks { onPatch(patch: Patch): void; onSettingsPatch(patch: Patch): void }
+// Stand-in for @tag-ontology/ui's GraphControls: each control, by its English label, sends the same patch the shared panel sends.
+const PANEL_FIELDS: Record<string, [group: 'filters' | 'display' | 'forces' | 'settings', key: string]> = {
+  search: ['filters', 'search'], Attachments: ['filters', 'attachments'], 'Existing files only': ['filters', 'existingOnly'], Orphans: ['filters', 'orphans'],
+  Arrows: ['display', 'arrows'], 'Text fade threshold': ['display', 'textFadeThreshold'], 'Node size': ['display', 'nodeSize'],
+  'Link thickness': ['display', 'linkThickness'], 'Label size': ['display', 'labelSize'],
+  'Drag tension': ['forces', 'dragTension'],
+  'Tag size mode': ['settings', 'tagSizeMode'], 'Tag size basis': ['settings', 'tagSizeBasis'],
+  'Scale note size by links': ['settings', 'noteLinkSize'], 'Focus mode': ['settings', 'focusMode'],
+};
+function fakePanel(toggles: Map<string, (value: unknown) => void>, toggleValues: Map<string, unknown>, buttons: Map<string, () => void>, resetButtons: (() => void)[]) {
+  return class {
+    constructor(_root: unknown, _adapter: unknown, cb: PanelCallbacks) {
+      for (const [label, [group, key]] of Object.entries(PANEL_FIELDS)) {
+        toggles.set(label, value => { if (group === 'settings') cb.onSettingsPatch({ [key]: value }); else cb.onPatch({ [group]: { [key]: value } }); });
+      }
+      const d = settings.DEFAULT_SETTINGS;
+      const filters = { ...d.filters3d }, display = { ...d.display3d, perspectiveLabels: d.perspectiveLabels, labelSize: d.labelSize };
+      const forces = { ...d.forces3d, dragTension: d.dragTension3d };
+      const sizing = { tagSizeMode: d.tagSizeMode, tagSizeBasis: d.tagSizeBasis, noteLinkSize: d.noteLinkSize, focusMode: d.focusMode };
+      resetButtons.push(() => cb.onPatch({ filters }), () => { cb.onPatch({ display }); cb.onSettingsPatch(sizing); }, () => cb.onPatch({ forces }));
+      buttons.set('Restore defaults', () => { cb.onPatch({ filters, display, forces }); cb.onSettingsPatch(sizing); });
+    }
+    sync(state: Record<string, Record<string, unknown>>) {
+      for (const [label, [group, key]] of Object.entries(PANEL_FIELDS)) if (group !== 'settings') toggleValues.set(label, state[group]![key]);
+    }
+    syncSettings(values: Record<string, unknown>) {
+      for (const [label, [group, key]] of Object.entries(PANEL_FIELDS)) if (group === 'settings') toggleValues.set(label, values[key]);
+    }
+    refreshLocale() {} destroy() {} setHidden() {}
+  };
+}
 
 interface Node { id: string; x: number; y: number; z: number; degree?: number; weight?: number; radius: number }
 interface Renderer {
@@ -28,7 +63,9 @@ async function setup(owner: object = {}) {
     const exports = specifier === 'obsidian' ? { Component: class {}, ItemView: class {}, Setting: class {}, TFile: class {}, debounce: () => Object.assign(() => {}, { cancel() {}, run() {} }), setIcon() {}, setTooltip() {} }
       : specifier === './legend.ts' ? { renderDepthLegend() {} }
       : specifier === './graph-modes.ts' ? { graphModeBar() {} }
-      : specifier === './controls3d.ts' ? { Controls3D: class { sync() {} refreshLocale() {} destroy() {} } }
+      : specifier === './controls3d.ts' ? { ...controls3d }
+      : specifier === '@tag-ontology/ui/controls' ? { GraphControls: fakePanel(new Map(), new Map(), new Map(), []) }
+      : specifier === './ui-adapter.ts' ? { createObsidianGraphAdapter: () => ({}) }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
       : specifier === 'tag-ontology/view' ? { ...view }
@@ -153,51 +190,22 @@ async function openCanvas(opts: {
     },
   });
   const toggles = new Map<string, (value: unknown) => void>(), toggleValues = new Map<string, unknown>(), buttons = new Map<string, () => void>(), resetButtons: (() => void)[] = [];
-  const control = (name: string) => {
-    const api = {
-      setPlaceholder() { return api; },
-      addOption() { return api; },
-      setValue(value: unknown) { toggleValues.set(name, value); return api; },
-      setLimits() { return api; }, setInstant() { return api; },
-      onChange(fn: (value: unknown) => void) { toggles.set(name, fn); return api; },
-      setButtonText(label: string) { name = label; return api; },
-      onClick(fn: () => void) { buttons.set(name, fn); if (name === 'Restore defaults') resetButtons.push(fn); return api; },
-    };
-    return api;
-  };
   class TFile { path = ''; extension = ''; }
   const obsidianExports = {
     Component: class { register() {} registerEvent() {} registerDomEvent(el: El, type: string, fn: (e?: unknown) => void) { el.addEventListener(type, fn); } },
     ItemView: class {},
     TFile,
-    Setting: class {
-      name = ''; nameEl = new El(); settingEl = new El();
-      setName(name: string) { this.name = name; return this; }
-      addSearch(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name || 'search')); return this; }
-      addToggle(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
-      addSlider(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
-      addDropdown(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
-      addButton(fn: (c: ReturnType<typeof control>) => void) { fn(control(this.name)); return this; }
-    },
     debounce: (fn: () => void) => Object.assign(() => fn(), { cancel() {}, run() {} }),
     setIcon(el: El, id: string) { el.attrs.icon = id; },
     setTooltip(el: El, text: string) { el.attrs['aria-label'] = text; },
   };
-  const controlsCode = await transform(readFileSync(new URL('../src/controls3d.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm', target: 'es2022' });
-  const controlsModule = new SourceTextModule(controlsCode.code, { context });
-  await controlsModule.link(specifier => {
-    const exports = specifier === 'obsidian' ? obsidianExports
-      : specifier === './settings.ts' ? { ...settings }
-      : specifier === 'tag-ontology/view' ? { ...view }
-      : {};
-    return new SyntheticModule(Object.keys(exports), function () { for (const [k, v] of Object.entries(exports)) this.setExport(k, v); }, { context });
-  });
-  await controlsModule.evaluate();
   await module.link(specifier => {
     const exports = specifier === 'obsidian' ? obsidianExports
       : specifier === './legend.ts' ? { renderDepthLegend() {} }
       : specifier === './graph-modes.ts' ? { graphModeBar() { return () => {}; } }
-      : specifier === './controls3d.ts' ? controlsModule.namespace as Record<string, unknown>
+      : specifier === './controls3d.ts' ? { ...controls3d }
+      : specifier === '@tag-ontology/ui/controls' ? { GraphControls: fakePanel(toggles, toggleValues, buttons, resetButtons) }
+      : specifier === './ui-adapter.ts' ? { createObsidianGraphAdapter: () => ({}) }
       : specifier === './native.ts' ? { DOUBLE_CLICK_MS: 200 }
       : specifier === './settings.ts' ? { ...settings }
       : specifier === 'tag-ontology/view' ? { ...view }
@@ -252,7 +260,7 @@ test('recenter button tracks 3D focus, tween arrival, user camera change, wheel 
   const owner = {
     model,
     settings: { ...settings.DEFAULT_SETTINGS },
-    saveState() { saved++; },
+    saveState() { saved++; }, saveStateSoon() { saved++; },
     native: { selectedTag: 'root' as string | undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -309,9 +317,6 @@ test('recenter button tracks 3D focus, tween arrival, user camera change, wheel 
   onTick!();
   assert.equal(alphaMin, 0.001, 'restores alphaMin after post-drag tick');
 
-  const sections = root.all().filter(el => el.classes.has('graph-control-section'));
-  assert.equal(sections.length, 3);
-  assert.ok(sections.every(el => !el.classes.has('is-collapsed')), 'Filters, Display, and Forces sections open expanded by default');
   // With dragTension3d off, dragging stops the simulation and pins the released node to spring back cleanly.
   toggles.get('Drag tension')!(false);
   assert.equal(owner.settings.dragTension3d, false);
@@ -325,7 +330,7 @@ test('recenter button tracks 3D focus, tween arrival, user camera change, wheel 
   assert.equal(owner.settings.dragTension3d, true);
   assert.equal(toggleValues.get('Drag tension'), true);
   assert.equal(dragged.fx, undefined, 're-enabling drag tension clears active return springs cleanly');
-  assert.equal(saved, 2);
+  assert.equal(saved, 3, 'restore saves the panel state and the sizing settings');
 
   // Turning tension off before release skips spring-back when no home was recorded, and turning it back on mid-drag restores cooldown.
   const state = c as unknown as { homes: Map<unknown, unknown>; springs: Map<unknown, unknown> };
@@ -544,7 +549,7 @@ test('3D uses lightweight sphere geometry, defers hidden recolors, skips redunda
   const model = new Ontology({ root: { description: '', broader: [] } }, []);
   const owner = {
     model, settings: { ...settings.DEFAULT_SETTINGS },
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -635,7 +640,7 @@ test('3D fit frames all visible nodes at viewport center even when only a few ro
   const model = new Ontology(roots, []);
   const owner = {
     model, settings: { ...settings.DEFAULT_SETTINGS, showNotes: false, showRelated: true },
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -654,7 +659,7 @@ test('3D fit frames all visible nodes at viewport center even when only a few ro
   c.onunload();
 });
 
-test('3D control panel localizes labels and preserves open/collapsed state across refreshLocale', async () => {
+test('3D toolbar and status localize across refreshLocale', async () => {
   const fakeGraph = {
     backgroundColor() { return this; }, showNavInfo() { return this; }, nodeLabel() { return this; }, nodeRelSize() { return this; },
     nodeVal() { return this; }, nodeThreeObject() { return this; }, linkVisibility() { return this; }, onNodeHover() { return this; },
@@ -673,31 +678,16 @@ test('3D control panel localizes labels and preserves open/collapsed state acros
   };
   const model = new Ontology({ root: { description: '', broader: [] } }, []);
   const owner = {
-    model, settings: { ...settings.DEFAULT_SETTINGS }, saveState() {},
+    model, settings: { ...settings.DEFAULT_SETTINGS }, saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456', app: { workspace: { on: () => () => {} } },
     graphData: () => ({ nodes: { '#root': { type: 'tag', links: {} } }, numLinks: 0 }),
   };
   try {
     const { canvas, root } = await openCanvas({ owner, fakeGraph });
-    const panel = root.all().find(el => el.classes.has('tag-ontology-3d-controls'))!;
-    // Open the panel and collapse the first section before switching locale.
-    panel.all().find(el => el.classes.has('mod-open'))!.events.get('click')?.[0]?.();
-    assert.equal(panel.hasClass('is-close'), false);
-    const firstSection = panel.all().find(el => el.classes.has('graph-control-section'))!;
-    firstSection.all().find(el => el.classes.has('mod-collapsible'))!.events.get('click')?.[0]?.();
-    assert.equal(firstSection.hasClass('is-collapsed'), true);
-
     assert.equal(root.all().find(el => el.classes.has('tag-ontology-status'))!.text, '1 / 1 tags · 0 notes · 1 root');
     view.setLocale('ko');
     (canvas as unknown as { refreshLocale(): void }).refreshLocale();
-    assert.equal(panel.hasClass('is-close'), false, 'open panel stays open across locale switches');
-    const sections = panel.all().filter(el => el.classes.has('graph-control-section'));
-    assert.equal(sections.length, 3);
-    assert.equal(sections[0]!.hasClass('is-collapsed'), true, 'collapsed section stays collapsed');
-    assert.equal(sections[0]!.all().find(el => el.classes.has('graph-control-section-header'))!.text, '필터');
-    assert.equal(sections[1]!.all().find(el => el.classes.has('graph-control-section-header'))!.text, '표시');
-    assert.equal(sections[2]!.all().find(el => el.classes.has('graph-control-section-header'))!.text, '장력');
     assert.ok(root.all().some(el => el.attrs['aria-label'] === '모두 접기'));
     assert.ok(root.all().some(el => el.attrs['aria-label'] === '모두 펼치기'));
     assert.ok(root.all().some(el => el.attrs['aria-label'] === '화면에 맞추기'));
@@ -768,7 +758,7 @@ test('display3d.arrows includes note links in pointed arrows while keeping relat
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {}, getLeaf: () => ({ openFile: async () => {} }) }, vault: { getAbstractFileByPath: () => null } },
@@ -809,7 +799,7 @@ test('display3d.linkThickness switches between thin line opacity and InstancedMe
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -892,7 +882,7 @@ test('display3d.nodeSize updates radii live and display3d.textFadeThreshold scal
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -931,7 +921,7 @@ test('filters3d filters nodes, requests attachments/unresolved from graphData, o
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, openNote() {} },
     tagColor: () => '#123456',
     app: {
@@ -998,7 +988,7 @@ test('background sync3d flushes dragTension, forces, and nodeSize without rebuil
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -1054,7 +1044,7 @@ test('Display section reset avoids reheating simulation, background arrows+nodeS
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, sync3d() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -1119,7 +1109,7 @@ test('3D tag node sizing modes update node radii while keeping degree for linkFo
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: { selectedTag: undefined, renderPanel() {}, link() {}, unlink() {}, isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {}, sync3d() {}, refresh() {} },
     tagColor: () => '#123456',
     app: { workspace: { on: () => () => {} } },
@@ -1198,7 +1188,7 @@ test('3D Controls3D tagSizing change syncs 3D tabs, 2D reweight2d, skips graphDa
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: {
       selectedTag: undefined, renderPanel() {}, link() {}, unlink() {},
       isDouble: () => false, clickTag() {}, toggleFilter() {}, checkDictionary() {}, collapseAll() {}, expandAll() {},
@@ -1273,7 +1263,7 @@ test('3D focusMode fixes unfocused center edge highlight, avoids collapsed rollu
   const owner = {
     model,
     settings: structuredClone(settings.DEFAULT_SETTINGS),
-    saveState() {},
+    saveState() {}, saveStateSoon() {},
     native: {
       selectedTag: 'ai' as string | undefined,
       renderPanel() {}, link() {}, unlink() {},

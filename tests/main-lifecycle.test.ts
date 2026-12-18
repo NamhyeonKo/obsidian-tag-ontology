@@ -1274,6 +1274,22 @@ test('gradient presets resample on resize, survive settings reopen, and hand edi
 });
 
 
+test('graph panel changes write data.json once they settle, and a pending write runs on unload', async () => {
+  const t = await setup(); t.ready(); await settle(); t.runTimers(); await settle();
+  const before = t.savedWrites.length;
+  const plugin = t.plugin as unknown as { saveStateSoon(): void; settings: settings.Settings };
+  plugin.settings.labelSize = 1.1; plugin.saveStateSoon();
+  plugin.settings.labelSize = 1.2; plugin.saveStateSoon();
+  assert.equal(t.savedWrites.length, before, 'nothing is written while the slider moves');
+  t.runTimers(); await settle();
+  assert.equal(t.savedWrites.length, before + 1, 'one write once it settles');
+  assert.equal((t.savedWrites.at(-1) as settings.Settings).labelSize, 1.2);
+  plugin.settings.labelSize = 1.3; plugin.saveStateSoon();
+  t.unload(); await settle();
+  assert.equal(t.savedWrites.length, before + 2, 'unload flushes the pending write');
+  assert.equal((t.savedWrites.at(-1) as settings.Settings).labelSize, 1.3);
+});
+
 test('saving mindmap graph state or settings persists the other layouts expansion', async () => {
   const t = await setup(); t.ready(); await settle();
   t.plugin.settings.layout = 'mindmap'; t.plugin.settings.expanded = ['sec'];

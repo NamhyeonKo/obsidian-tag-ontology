@@ -5,7 +5,6 @@ import { ForceGraph2DCanvas } from '@tag-ontology/ui/graph2d';
 import {
   buildMindMapData,
   computeMindMapBright,
-  focusFlagsFromMode,
   mindmapAncestorsToExpand,
   t,
   type FitInsets,
@@ -19,6 +18,7 @@ import { Graph3DCanvas } from './graph3d.ts';
 import type TagOntologyPlugin from './main.ts';
 import { MindMap } from './mindmap.ts';
 import type { LinkedGraph } from './native.ts';
+import { applySettingsPatch, applyStatePatch, sharedGraphState } from './controls3d.ts';
 import { createObsidianGraphAdapter } from './ui-adapter.ts';
 
 export const VIEW_GRAPH = 'tag-ontology-graph';
@@ -135,6 +135,7 @@ export class StandaloneGraphCanvas extends Component implements LinkedGraph {
     this.iconButton(actions, 'chevrons-down-up', () => t('graph.collapseAll'), () => {
       if (this.mode === 'mindmap') {
         this.mindmapExpanded = [];
+        this.mindmap?.requestFit();
         this.draw('mindmap-collapse');
         return;
       }
@@ -144,6 +145,7 @@ export class StandaloneGraphCanvas extends Component implements LinkedGraph {
       if (this.mode === 'mindmap') {
         if (!this.owner.model || !this.mindmapRoot) return;
         this.mindmapExpanded = [this.mindmapRoot, ...this.owner.model.descendants(this.mindmapRoot)];
+        this.mindmap?.requestFit();
         this.draw('mindmap-expand');
         return;
       }
@@ -195,10 +197,11 @@ export class StandaloneGraphCanvas extends Component implements LinkedGraph {
     });
 
     this.controls = new GraphControls(root, this.adapter, {
-      onPatch: patch => { void this.applyControlPatch(patch); },
+      onPatch: patch => { this.applyControlPatch(patch); },
       onSettingsPatch: patch => { void this.applySettingsPatch(patch); },
     }, { showVaultFilters: true });
 
+    this.registerEvent(this.owner.app.workspace.on('css-change', () => { this.refreshTheme(); }));
     this.owner.native.link(this);
     this.draw('initial');
   }
@@ -236,6 +239,8 @@ export class StandaloneGraphCanvas extends Component implements LinkedGraph {
     if (this.closed) return;
     const mode: GraphMode = target === '2d' ? this.last2dChoice : target;
     if (!modeEnabled(this.owner.settings, mode)) return;
+    // Entering the mind map frames it again, as in VS Code; the view left behind may be far off or the tree may have changed.
+    if (mode === 'mindmap' && this.mode !== 'mindmap') this.mindmap?.requestFit();
     this.mode = mode;
     if (mode !== '3d' && mode !== 'explorer') {
       this.last2dChoice = mode;
@@ -494,60 +499,24 @@ export class StandaloneGraphCanvas extends Component implements LinkedGraph {
   }
 
   private buildSharedState(): SharedGraphState {
-    const s = this.owner.settings;
-    return {
-      layout: this.mode,
-      expanded: [...s.expanded],
-      showNotes: s.showNotes,
-      showRelated: s.showRelated,
-      filters: {
-        search: s.filters3d.search,
-        orphans: s.filters3d.orphans,
-        attachments: s.filters3d.attachments,
-        existingOnly: s.filters3d.existingOnly,
-      },
-      display: {
-        ...s.display3d,
-        perspectiveLabels: s.perspectiveLabels,
-        labelSize: s.labelSize,
-      },
-      forces: {
-        ...s.forces3d,
-        dragTension: s.dragTension3d,
-      },
-    };
+    return sharedGraphState(this.owner.settings, this.mode);
   }
 
-  private async applyControlPatch(patch: SharedGraphStatePatch): Promise<void> {
-    const s = this.owner.settings;
-    if (patch.filters) {
-      s.filters3d = { ...s.filters3d, ...patch.filters };
-    }
-    if (patch.display) {
-      const { perspectiveLabels, labelSize, ...display3d } = patch.display;
-      s.display3d = { ...s.display3d, ...display3d };
-      if (perspectiveLabels !== undefined) s.perspectiveLabels = perspectiveLabels;
-      if (labelSize !== undefined) s.labelSize = labelSize;
-    }
-    if (patch.forces) {
-      const { dragTension, ...forces3d } = patch.forces;
-      s.forces3d = { ...s.forces3d, ...forces3d };
-      if (dragTension !== undefined) s.dragTension3d = dragTension;
-    }
-    await this.owner.saveState();
-    this.owner.native.drawLinked('settings');
+  private applyControlPatch(patch: SharedGraphStatePatch): void {
+    const changes = applyStatePatch(this.owner.settings, patch);
+    this.owner.saveStateSoon();
+    this.draw('settings');
+    for (const change of changes) this.owner.native.sync3d(this, change);
   }
 
   private async applySettingsPatch(patch: SharedGraphSettingsPatch): Promise<void> {
-    const s = this.owner.settings;
-    if (patch.tagSizeMode !== undefined) s.tagSizeMode = patch.tagSizeMode;
-    if (patch.tagSizeBasis !== undefined) s.tagSizeBasis = patch.tagSizeBasis;
-    if (patch.noteLinkSize !== undefined) s.noteLinkSize = patch.noteLinkSize;
-    if (patch.focusMode !== undefined) {
-      s.focusMode = patch.focusMode;
-      Object.assign(s, focusFlagsFromMode(patch.focusMode));
-    }
+    applySettingsPatch(this.owner.settings, patch);
     await this.owner.saveSettings(true, false);
+  }
+
+  /** Apply a settings panel change made in another graph tab (2D or 3D). */
+  sync3d(): void {
+    this.draw('settings');
   }
 
   private nodeContextMenu(node: GraphNode2D): ContextMenuItem[] {

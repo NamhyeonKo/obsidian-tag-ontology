@@ -8,7 +8,9 @@ import type { BufferGeometry, Color, ConeGeometry, CylinderGeometry, Fog, Instan
 import type TagOntologyPlugin from './main.ts';
 import { DOUBLE_CLICK_MS, type LinkedGraph } from './native.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
-import { Controls3D, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
+import { GraphControls } from '@tag-ontology/ui/controls';
+import { applySettingsPatch, applyStatePatch, sharedGraphState, type DisplayChangeKind, type Sync3dChange } from './controls3d.ts';
+import { createObsidianGraphAdapter } from './ui-adapter.ts';
 
 export const VIEW_3D = 'tag-ontology-3d';
 
@@ -123,7 +125,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   private pendingDraw?: string;
   private pendingRecolor = false;
   private pendingSync3d = new Set<Sync3dChange>();
-  private controlsPanel?: Controls3D;
+  private controlsPanel?: GraphControls;
   private syncModes = () => {};
   private get app() { return this.owner.app; }
   private get displaySettings() { return this.owner?.settings?.display3d ?? DEFAULT_SETTINGS.display3d; }
@@ -158,14 +160,16 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     // The same mode controls as the core graph and ontology explorer.
     tools.createDiv('tag-ontology-separator');
     this.syncModes = graphModeBar(tools, this.owner, this.leaf);
-    const change3d = (kind: Sync3dChange) => { this.apply3d(kind); this.owner.native.sync3d?.(this, kind); };
-    this.controlsPanel = new Controls3D(root, this.owner, {
-      onFilters: () => change3d('filters'),
-      onDisplay: kind => change3d(kind === 'reset' ? 'displayReset' : kind),
-      onForces: () => change3d('forces'),
-      onDragTension: () => change3d('dragTension'),
-      onResetAll: () => change3d('reset'),
-    });
+    // The same settings panel as the 2D view, over the same settings fields.
+    const change3d = (changes: Sync3dChange[]) => {
+      this.owner.saveStateSoon();
+      for (const kind of changes) { this.apply3d(kind); this.owner.native.sync3d?.(this, kind); }
+    };
+    this.controlsPanel = new GraphControls(root, createObsidianGraphAdapter(this.owner, root), {
+      onPatch: patch => change3d(applyStatePatch(this.owner.settings, patch)),
+      onSettingsPatch: patch => change3d(applySettingsPatch(this.owner.settings, patch)),
+    }, { showVaultFilters: true });
+    this.syncControls();
     this.colors = this.readColors(); this.font = this.readFont();
     this.syncStatus();
     this.owner.native.link(this);
@@ -258,7 +262,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
 
   setVisible(visible: boolean) {
     this.visible = visible;
-    if (visible) this.controlsPanel?.sync();
+    if (visible) this.syncControls();
     this.flushDraw();
     if (visible && this.stage?.clientWidth && this.stage.clientHeight) this.graph?.width(this.stage.clientWidth).height(this.stage.clientHeight).resumeAnimation();
     else this.graph?.pauseAnimation();
@@ -331,7 +335,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
 
   draw(operation: string) {
     this.syncModes();
-    this.controlsPanel?.sync();
+    this.syncControls();
     if (!this.isVisible()) { this.pendingDraw = this.pendingDraw === 'refresh' || operation === 'refresh' ? 'refresh' : operation; return; }
     const graph = this.graph, model = this.owner.model, settings = this.owner.settings;
     if (!graph || !this.status) return;
@@ -953,7 +957,12 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
     this.syncStatus();
   }
 
-  /** Apply a 3D settings change initiated in another 3D tab. */
+  private syncControls() {
+    this.controlsPanel?.sync(sharedGraphState(this.owner.settings, '3d'));
+    this.controlsPanel?.syncSettings(this.owner.settings);
+  }
+
+  /** Apply a settings panel change made in another graph tab. */
   sync3d(change: Sync3dChange) {
     this.apply3d(change, true);
   }
@@ -998,7 +1007,7 @@ export class Graph3DCanvas extends Component implements LinkedGraph {
   }
 
   private apply3d(change: Sync3dChange, syncControls = false) {
-    if (syncControls) this.controlsPanel?.sync();
+    if (syncControls) this.syncControls();
     if (!this.isVisible()) {
       if (change === 'filters' || change === 'tagSizing' || change === 'displayReset' || change === 'reset') {
         this.pendingDraw = this.pendingDraw === 'refresh' ? 'refresh' : 'settings';
