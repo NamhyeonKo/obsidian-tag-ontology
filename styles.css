@@ -210,9 +210,25 @@ button.tag-ontology-open-graph:hover {
 .graph-controls.tag-ontology-graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
 .graph-controls.tag-ontology-graph-controls .tree-item-children[hidden],
 .graph-controls.tag-ontology-graph-controls .setting-item[hidden] { display: none; }
-.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown { flex-direction: column; align-items: stretch; gap: 4px; }
-.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown .setting-item-control,
-.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown select.dropdown { width: 100%; max-width: 100%; }
+.graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown .setting-item-info {
+  width: 100%;
+  margin-inline-end: 0;
+}
+.graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown .setting-item-name {
+  white-space: normal;
+  word-break: keep-all;
+}
+.graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown .setting-item-control,
+.graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown select.dropdown {
+  width: 100%;
+  max-width: 100%;
+}
 .graph-controls.tag-ontology-graph-controls .setting-item.mod-slider .setting-item-control { display: flex; align-items: center; gap: 10px; width: 100%; }
 .graph-controls.tag-ontology-graph-controls .tag-ontology-slider-value { flex: none; min-width: 3.1em; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .graph-controls.tag-ontology-graph-controls input.slider {
