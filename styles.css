@@ -116,9 +116,6 @@ button.tag-ontology-open-graph:hover {
 .tag-ontology-3d-controls .mod-search-setting .setting-item-control,
 .tag-ontology-3d-controls .mod-search-setting .search-input-container,
 .tag-ontology-3d-controls .mod-search-setting input[type="search"] { width: 100%; }
-.tag-ontology-3d-controls .tag-ontology-3d-reset .setting-item-info { display: none; }
-.tag-ontology-3d-controls .tag-ontology-3d-reset .setting-item-control,
-.tag-ontology-3d-controls .tag-ontology-3d-reset button { width: 100%; justify-content: center; }
 .tag-ontology-muted, .tag-ontology-status { color: var(--text-muted); }
 .tag-ontology-status { grid-area: status; font-size: var(--font-ui-smaller); }
 .tag-ontology-form label { display: block; margin: 14px 0 4px; font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); color: var(--text-muted); }
@@ -208,6 +205,18 @@ button.tag-ontology-open-graph:hover {
 .force-graph-container .grabbable:active { cursor: grabbing; }
 .graph-controls.tag-ontology-graph-controls { z-index: 3; }
 .graph-controls.tag-ontology-graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
+.graph-controls.tag-ontology-graph-controls .tree-item-self.mod-collapsible { align-items: center; }
+.graph-controls.tag-ontology-graph-controls .tree-item-self.mod-collapsible .tree-item-inner { flex: 1; min-width: 0; }
+.graph-controls.tag-ontology-graph-controls button.tag-ontology-section-reset {
+  flex: none;
+  margin-left: auto;
+  height: auto;
+  padding: 2px;
+  line-height: 1;
+  background: none;
+  box-shadow: none;
+  border: none;
+}
 .graph-controls.tag-ontology-graph-controls .tree-item-children[hidden],
 .graph-controls.tag-ontology-graph-controls .setting-item[hidden] { display: none; }
 .graph-controls.tag-ontology-graph-controls .tree-item-children .setting-item.mod-dropdown {
