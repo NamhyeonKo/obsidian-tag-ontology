@@ -215,7 +215,8 @@ async function setup(settings: Partial<Settings> = {}, sendOnUpdate = true, firs
   const graphView = { renderer, contentEl, dataEngine, getViewType: () => 'graph', update() { if (sendOnUpdate) renderer.setData(core()); } }, leaf = { view: graphView }, leaves: object[] = [leaf];
   const owner = {
     get native() { return controller; },
-    model: model as Ontology | undefined, settings: { ...DEFAULT_SETTINGS, ...settings }, saves: 0, firstRun,
+    model: model as Ontology | undefined, settings: { ...DEFAULT_SETTINGS, integrateCoreGraph: true, ...settings }, saves: 0, firstRun,
+    useCoreGraph() { return owner.settings.integrateCoreGraph; },
     async saveState() { owner.saves++; }, async saveSettings() {},
     paletteEdits: [] as [number, string][], async setPaletteColor(depth: number, color: string) {
       owner.paletteEdits.push([depth, color]);
@@ -2769,21 +2770,22 @@ test('2D Focus fades note edges touching center when notes are unfocused, preven
   };
   assert.deepEqual(bright(), ['#cs']);
 
-  // noteLinkSize=true leaves note weight untouched; noteLinkSize=false sets note weight = 0 and leaves tags untouched.
+  // noteLinkSize=true leaves note weight untouched; noteLinkSize=false sets note weight = 0 and leaves tag weight untouched.
   assert.equal(t.renderer.nodes.find(n => n.id === 'A.md')?.weight, undefined);
-  assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, undefined);
+  const tagWeightBefore = t.renderer.nodes.find(n => n.id === '#cs')?.weight;
+  assert.equal(tagWeightBefore, 3);
   const changedBefore = t.renderer.changedCalls;
   t.owner.settings.noteLinkSize = false;
   t.controller.refresh();
   assert.equal(t.renderer.nodes.find(n => n.id === 'A.md')?.weight, 0);
   assert.equal(t.renderer.nodes.find(n => n.id === 'B.md')?.weight, 0);
   assert.equal(t.renderer.nodes.find(n => n.id === 'C.md')?.weight, 0);
-  assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, undefined);
+  assert.equal(t.renderer.nodes.find(n => n.id === '#cs')?.weight, tagWeightBefore);
   assert.ok(t.renderer.changedCalls > changedBefore);
 });
 
 test('reweight2d and repaint2d update weights and focus without calling renderer.setData(), and styleLinks keeps ordinary note links lightweight', async () => {
-  const t = await setup({ focusMode: 'off', expanded: ['cs'] });
+  const t = await setup({ focusMode: 'off', expanded: ['cs'], tagSizeMode: 'visible', tagSizeBasis: 'tag+link' });
   const origSetData = t.renderer.setData;
   t.renderer.setData = (data: NativeData) => {
     origSetData.call(t.renderer, data);
@@ -2874,4 +2876,19 @@ test('reweight2d and repaint2d update weights and focus without calling renderer
   const broaderEdge = t.renderer.links.find(l => l.source.id === '#ml' && l.target.id === '#DL')!;
   broaderEdge.render();
   assert.equal(broaderEdge.arrows, true, 'broader edge gets full ontology wrapper with arrow override');
+});
+
+
+test('core graph attachment is skipped when integrateCoreGraph is false and detached when turned off', async () => {
+  const t = await setup({ integrateCoreGraph: false });
+  t.controller.attach();
+  assert.equal(t.contentEl.classes.has('tag-ontology-native'), false);
+
+  t.owner.settings.integrateCoreGraph = true;
+  t.controller.attach();
+  assert.equal(t.contentEl.classes.has('tag-ontology-native'), true);
+
+  t.owner.settings.integrateCoreGraph = false;
+  t.controller.attach();
+  assert.equal(t.contentEl.classes.has('tag-ontology-native'), false);
 });

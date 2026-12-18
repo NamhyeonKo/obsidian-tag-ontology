@@ -98,6 +98,8 @@ export interface LinkedGraph {
   sync3d?(change: Sync3dChange): void;
   // A tag was renamed in the editor; called before the reload, which would otherwise look like the tag going.
   renamed?(from: string, to: string): void;
+  // Re-read theme CSS colors after an accent or theme change.
+  refreshTheme?(): void;
 }
 // Two clicks on the same tag within this many milliseconds make a double click.
 export const DOUBLE_CLICK_MS = 200;
@@ -199,6 +201,11 @@ export class NativeGraphs {
   }
 
   attach() {
+    if (!this.owner.useCoreGraph()) {
+      this.detachAll(true);
+      this.syncNav();
+      return;
+    }
     const leaves = this.owner.app.workspace.getLeavesOfType('graph');
     for (const [id, session] of this.sessions) {
       if (!leaves.includes(session.leaf) || session.leaf.view !== session.view) this.detach(id, false);
@@ -373,7 +380,10 @@ export class NativeGraphs {
   }
 
   // Obsidian's core graph refreshes CSS colors on theme switches, not when the accent setting rewrites <body>'s style.
-  recolor() { for (const session of [...this.sessions.values()]) this.recolorSession(session); }
+  recolor() {
+    for (const session of [...this.sessions.values()]) this.recolorSession(session);
+    for (const view of this.linked) view.refreshTheme?.();
+  }
 
   private recolorSession(session: Session) {
     if (session.mode !== '2d' || session.choice === 'mindmap') { session.pendingRecolor = true; return; }
@@ -394,14 +404,28 @@ export class NativeGraphs {
 
   graphMode(leaf: WorkspaceLeaf): GraphMode {
     const session = this.sessions.get(leaf), mode = session?.mode;
-    if (!mode && leaf.view.getViewType() === 'tag-ontology-3d') return '3d';
-    if (!mode && leaf.view.getViewType() === 'tag-ontology-explorer') return 'explorer';
+    const viewType = leaf.view.getViewType();
+    if (!mode && viewType === 'tag-ontology-graph') {
+      const standalone = leaf.view as unknown as { currentMode?: () => GraphMode };
+      if (typeof standalone.currentMode === 'function') return standalone.currentMode();
+    }
+    if (!mode && viewType === 'tag-ontology-3d') return '3d';
+    if (!mode && viewType === 'tag-ontology-explorer') return 'explorer';
     return mode && mode !== '2d' ? mode : session?.choice ?? this.owner.settings.layout;
   }
 
   get lastGraphMode(): GraphMode | '2d' { return this.lastMode; }
 
   async switchMode(leaf: WorkspaceLeaf, mode: GraphMode | '2d'): Promise<void> {
+    if (leaf.view.getViewType() === 'tag-ontology-graph') {
+      const standalone = leaf.view as unknown as { switchMode?: (target: GraphMode | '2d') => Promise<void> };
+      if (typeof standalone.switchMode === 'function') {
+        this.lastMode = mode === '3d' || mode === 'explorer' ? mode : '2d';
+        await standalone.switchMode(mode);
+        this.syncNav();
+        return;
+      }
+    }
     const session = this.sessions.get(leaf);
     if (!session) {
       if (leaf.view.getViewType() === 'graph') new Notice(t('notice.graphNotReady'));
@@ -686,12 +710,14 @@ export class NativeGraphs {
     if (settings.layout !== 'force' || session.mode !== '2d') worker.postMessage = (message: Record<string, unknown>) => {
       const rest = { ...message }; delete rest.alpha; delete rest.run; post.call(worker, rest);
     };
+    const prevWeights = new Map(r.nodes.map(n => [n.id, n.weight]));
     let result: unknown;
     try { result = session.original.call(r, layer.data); } finally { worker.postMessage = post; }
     session.baseWeights.clear();
     const weighted = this.applyWeights(session);
+    const weightsChanged = weighted && (r.nodes.length !== prevWeights.size || r.nodes.some(n => prevWeights.get(n.id) !== n.weight));
     this.paint(session);
-    if ((restyled || weighted) && settings.layout !== 'mindmap') r.changed();
+    if ((restyled || weightsChanged) && settings.layout !== 'mindmap') r.changed();
     this.styleLinks(session);
     this.styleNodes(session);
     // Native updates (metadata changes, file opens) re-enter here; refitting on them would discard the user's zoom.
@@ -1670,5 +1696,8 @@ export class NativeGraphs {
       s.view.update();
     }
   }
-  destroy() { this.destroyed = true; window.clearTimeout(this.centerTimer); for (const id of [...this.sessions.keys()]) this.detach(id, true); }
+  detachAll(redraw = true) {
+    for (const id of [...this.sessions.keys()]) this.detach(id, redraw);
+  }
+  destroy() { this.destroyed = true; window.clearTimeout(this.centerTimer); this.detachAll(true); }
 }

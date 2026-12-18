@@ -195,3 +195,47 @@ button.tag-ontology-open-graph:hover {
 /* The mind map's Change starting tag and the explorer's Clear canvas join the view actions row after a divider. */
 .tag-ontology-after-divider { position: relative; margin-left: 8px; }
 .tag-ontology-after-divider::before { content: ''; position: absolute; left: -9px; top: 7px; bottom: 7px; width: 1px; background: var(--background-modifier-border); }
+
+/* Standalone 2D graph view powered by @tag-ontology/ui — uses Obsidian's native .graph-controls theme natively. */
+.tag-ontology-standalone { position: relative; padding: 0; overflow: hidden; }
+.tag-ontology-standalone.has-embedded-graph > :not(.tag-ontology-mode) { visibility: hidden; pointer-events: none; }
+.tag-ontology-2d { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--background-primary); }
+.tag-ontology-2d-stage { position: absolute; inset: 0; }
+.tag-ontology-2d.is-pointing { cursor: pointer; }
+.force-graph-container canvas { display: block; user-select: none; outline: none; }
+.force-graph-container .clickable { cursor: pointer; }
+.force-graph-container .grabbable { cursor: grab; }
+.force-graph-container .grabbable:active { cursor: grabbing; }
+.graph-controls.tag-ontology-graph-controls { z-index: 3; }
+.graph-controls.tag-ontology-graph-controls.is-mobile { width: min(260px, calc(100% - 32px)); }
+.graph-controls.tag-ontology-graph-controls .tree-item-children[hidden],
+.graph-controls.tag-ontology-graph-controls .setting-item[hidden] { display: none; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown { flex-direction: column; align-items: stretch; gap: 4px; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown .setting-item-control,
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-dropdown select.dropdown { width: 100%; max-width: 100%; }
+.graph-controls.tag-ontology-graph-controls .setting-item.mod-slider .setting-item-control { display: flex; align-items: center; gap: 10px; width: 100%; }
+.graph-controls.tag-ontology-graph-controls .tag-ontology-slider-value { flex: none; min-width: 3.1em; font-size: var(--font-ui-smaller); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.graph-controls.tag-ontology-graph-controls input.slider {
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(
+    to right,
+    var(--interactive-accent) 0%,
+    var(--interactive-accent) var(--slider-pct, 0%),
+    var(--slider-track-background, var(--background-modifier-border)) var(--slider-pct, 0%),
+    var(--slider-track-background, var(--background-modifier-border)) 100%
+  );
+}
+
+/* Depth legend palette popover menu */
+.tag-ontology-menu {
+  position: fixed; z-index: 20; min-width: 180px; max-width: 280px; max-height: 60vh; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--background-modifier-border); border-radius: 6px;
+  background: var(--background-secondary); color: var(--text-normal);
+  box-shadow: 0 4px 18px #00000033; font-size: var(--font-ui-small); pointer-events: auto;
+}
+.tag-ontology-menu-group { padding: 4px 8px 2px; font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); color: var(--text-muted); }
+.tag-ontology-menu-sep { height: 1px; margin: 4px 0; background: var(--background-modifier-border); }
+.tag-ontology-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: var(--radius-s); background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.tag-ontology-menu-item:hover, .tag-ontology-menu-item:focus-visible { background: var(--background-modifier-hover); outline: none; }
+.tag-ontology-menu-check { width: 14px; text-align: center; color: var(--interactive-accent); flex: none; }
