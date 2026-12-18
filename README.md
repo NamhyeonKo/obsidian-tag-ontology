@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" alt="Tag Ontology" width="128" height="128">
+  <img src="assets/banner.png" alt="Tag Ontology — Tag-based knowledge graph for Obsidian" width="100%">
 </p>
 
 # Tag Ontology
@@ -14,7 +14,7 @@
 
 **Link your tags the way you link notes.**
 
-Tag Ontology lets you give each tag parents, children and related tags from a sidebar tab, with no file to edit. Then explore them in Obsidian's own **Graph view**: collapse and expand each branch, switch to a tree layout and keep the selected tag in focus. Notes, links between notes, filters, color groups and display settings keep working as before.
+Tag Ontology lets you give each tag parents, children and related tags from a sidebar tab, with no file to edit. Explore your hierarchy in Tag Ontology's **standalone 2D, tree, mind map, 3D, and card-based explorer views** on both **desktop and mobile (iOS/Android)** — or optionally turn on **Integrate with Obsidian core graph** on desktop to layer your hierarchy onto Obsidian's built-in Graph view.
 
 It never edits your notes. It writes only to the tag dictionary, a plain JSON file in your vault, and only when you add, edit or delete a tag in the sidebar tab.
 
@@ -24,7 +24,7 @@ A concept can connect to several fields at once. For example, RAG is related to 
 
 I wanted to manage and explore relationships between concepts separately, while keeping document locations and source text intact. I built Tag Ontology so tags could have multiple parents and related tags, with those relationships navigable in Obsidian's graph. I later extended it so the CLI and TOW could use the same relationships and rules.
 
-> **To start:** the hierarchy is built from tag nodes, so it needs **Filters → Tags** on in the graph settings. A fresh install turns it on for you.
+> **To start:** open the **Tag Ontology** sidebar or run **Tag Ontology: Open graph**. Everything runs in its own standalone graph view out of the box (including on mobile), with no core Graph view configuration required. If you prefer working inside Obsidian's built-in Graph view on desktop, enable **Settings → Additional views → Integrate with Obsidian core graph** (requires **Filters → Tags** on).
 
 ![Tag Ontology demo](assets/0.9.0/demo.gif)
 
@@ -34,7 +34,8 @@ I wanted to manage and explore relationships between concepts separately, while 
 ## Features
 
 - **Build your hierarchy in the sidebar.** Add tags your notes already use or new names, edit a tag's name, description, aliases, facet, parents, children and related tags, and delete tags. No file editing, and saving never overwrites changes made elsewhere.
-- **An extension of the core graph.** Notes, note links, filters, color groups, arrows and the other core settings work as usual.
+- **Standalone graph view & mobile support (iOS / Android).** Runs independently of Obsidian's core Graph view on both desktop and mobile, with touch panning, pinch zoom, long-press context menus, and a responsive layout. Optionally enable **Integrate with Obsidian core graph** (desktop only) if you want to layer the hierarchy onto Obsidian's built-in Graph view instead.
+- **Shared settings panel across 2D, trees, and 3D.** Adjust **Filters** (search, attachments, existing files only, orphans), **Display** (note-link arrows, text fade threshold, node size, link thickness, tag size mode & basis, note link sizing, focus mode, 3D perspective & label size), and **Forces** (center, repel, link, distance, drag tension) from one 3-section gear panel with compact `↺` section-header resets and panel-wide restore defaults.
 - **Collapsible tag hierarchy.** Dictionary tags start collapsed to their roots, and each note links to its nearest visible ancestor. Click a tag to select it and double-click it to expand it one level, and watch its notes move to the more specific child tags. Double-click it again to collapse it.
 - **Note counts with roll-up.** For each tag you see the notes tagged *directly* and the notes tagged with the tag *or any descendant*.
 - **Multiple parents and related tags.** Solid arrows go from parent to child. Dashed lines connect related tags.
@@ -66,11 +67,11 @@ I wanted to manage and explore relationships between concepts separately, while 
 
 ## How it works
 
-Tag Ontology works inside the core Graph view. It takes the graph Obsidian has already built with your filters and color groups, collapses the dictionary tags and adds the hierarchy and related links between them. Tags that are not in the dictionary stay ordinary tag nodes. The local graph is not affected, and disabling the plugin returns the Graph view to normal.
+Tag Ontology renders its **2D force, tree, mind map, 3D, and ontology explorer** views through the shared [`@tag-ontology/ui`](https://github.com/NamhyeonKo/tag-ontology) engine directly from Obsidian's metadata cache and your tag dictionary. Because it runs standalone by default, it leaves Obsidian's built-in Graph view untouched and works on both desktop and mobile.
 
-The 3D view (beta) is a separate tab. It builds the same notes and tags from the vault, layers the dictionary onto them with the same code, and draws them with three.js.
+If you turn on **Settings → Additional views → Integrate with Obsidian core graph** (desktop only), Tag Ontology instead layers your dictionary onto Obsidian's core Graph view so your core filters and color groups stay in play. The local graph is never affected, and turning the option off or disabling the plugin immediately restores the core Graph view.
 
-The ontology explorer (beta) is a separate tab too. It doesn't show the whole dictionary: you put tags on its canvas one by one and draw it with Cytoscape.js.
+All six modes (Force, Mind map, Vertical tree, Horizontal tree, 3D, and Ontology explorer) share one graph tab; right-click any mode button to open a separate tab for comparison. Hidden 3D rendering pauses automatically, and closing a tab releases its GPU and canvas resources.
 
 The hierarchy you build in the sidebar tab is saved in the dictionary file. See [Advanced: the dictionary file](#advanced-the-dictionary-file) if you want to read or edit it directly.
 
@@ -116,7 +117,7 @@ npm install -g tag-ontology@latest
 npm update -g tag-ontology
 ```
 
-> **Requirement**: The core **Graph view** plugin must be enabled, with **Filters → Tags** toggled ON in the graph settings.
+> **Note**: Works out of the box on desktop and mobile with no core Graph view required. Only if you opt into **Integrate with Obsidian core graph** (desktop) does the core **Graph view** plugin need **Filters → Tags** enabled.
 
 ## Quick start with the sample vault
 
