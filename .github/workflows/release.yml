@@ -51,4 +51,19 @@ jobs:
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" main.js manifest.json styles.css
+        run: |
+          node --input-type=module - <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const text = readFileSync('CHANGELOG.md', 'utf8');
+          const prefix = `## ${process.env.GITHUB_REF_NAME}`;
+          const section = text
+            .split(/\r?\n(?=## )/)
+            .find(part => part.startsWith(`${prefix} — `) || part.startsWith(`${prefix}\n`) || part.startsWith(`${prefix}\r\n`));
+          const body = section ? section.slice(section.indexOf('\n') + 1).trim() : '';
+          writeFileSync(`${process.env.RUNNER_TEMP}/notes.md`, body);
+          JS
+          if [ -s "$RUNNER_TEMP/notes.md" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" main.js manifest.json styles.css
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes main.js manifest.json styles.css
+          fi
