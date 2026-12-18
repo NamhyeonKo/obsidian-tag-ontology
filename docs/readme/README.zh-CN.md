@@ -27,7 +27,7 @@ Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**—
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX 扩展 — 支持项目文档与关联的 Obsidian 仓库 |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | 面向 Claude Code、Codex 与 Google Antigravity 的 TOW 智能体技能 |
 
-![Tag Ontology 演示](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Tag Ontology 演示](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## 核心功能
 

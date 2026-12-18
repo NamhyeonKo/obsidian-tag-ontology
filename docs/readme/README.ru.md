@@ -27,7 +27,7 @@
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | Расширение для VS Code / Open VSX для проектной документации и подключённых хранилищ Obsidian |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Навыки агентов TOW для Claude Code, Codex и Google Antigravity |
 
-![Демонстрация Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Демонстрация Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## Основные возможности
 

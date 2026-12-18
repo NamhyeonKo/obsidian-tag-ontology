@@ -27,7 +27,7 @@ Tag Ontology はノートをチャンク分割したり書き換えたりせず�
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX 拡張機能 — プロジェクト文書と連携した Obsidian 保管庫向け |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Claude Code・Codex・Google Antigravity 向け TOW エージェントスキル |
 
-![Tag Ontology デモ](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Tag Ontology デモ](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## 主な機能
 
