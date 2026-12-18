@@ -27,7 +27,7 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX 확장 — 프로젝트 문서 및 연결된 Obsidian 볼트 지원 |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Claude Code · Codex · Google Antigravity용 TOW 에이전트 스킬 |
 
-![Tag Ontology 데모](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Tag Ontology 데모](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## 핵심 기능
 

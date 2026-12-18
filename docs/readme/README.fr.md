@@ -27,7 +27,7 @@ Ce module est le **client Obsidian** de l’écosystème Tag Ontology : il vous 
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | Extension VS Code / Open VSX pour la documentation projet et les coffres Obsidian liés |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Compétences d’agent TOW pour Claude Code, Codex et Google Antigravity |
 
-![Démonstration de Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Démonstration de Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## Fonctionnalités clés
 

@@ -27,7 +27,7 @@ Este plugin é o **cliente Obsidian** do ecossistema Tag Ontology, trazendo edi�
 | [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | Extensão para VS Code / Open VSX para documentos de projeto e cofres Obsidian conectados |
 | [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Skills de agente TOW para Claude Code, Codex e Google Antigravity |
 
-![Demonstração do Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/0.9.0/demo.gif)
+![Demonstração do Tag Ontology](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## Recursos principais
 
