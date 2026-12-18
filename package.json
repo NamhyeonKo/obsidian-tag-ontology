@@ -25,7 +25,7 @@
     "3d-force-graph": "1.80.1",
     "@tag-ontology/ui": "0.1.0",
     "cytoscape": "3.34.4",
-    "tag-ontology": "0.5.0",
+    "tag-ontology": "0.6.0",
     "three": "0.186.1",
     "three-spritetext": "1.10.0"
   }
