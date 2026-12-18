@@ -199,6 +199,13 @@ button.tag-ontology-open-graph:hover {
 .force-graph-container .grabbable { cursor: grab; }
 .force-graph-container .grabbable:active { cursor: grabbing; }
 .graph-controls.tag-ontology-graph-controls { z-index: 3; }
+.graph-controls.tag-ontology-graph-controls button.graph-controls-button {
+  background: none;
+  box-shadow: none;
+  border: none;
+  height: auto;
+  padding: var(--size-2-2);
+}
 .graph-controls.tag-ontology-graph-controls.is-mobile:not(.is-close) {
   width: min(260px, calc(100% - 32px));
   max-height: calc(100% - 96px);
