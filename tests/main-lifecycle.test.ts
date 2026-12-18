@@ -133,7 +133,8 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
     hide() {}
   }
   const types: string[] = [], open = new Map<string, unknown[]>();
-  const leaf = { view: { getViewType: () => 'graph' }, async setViewState(state: { type: string }) { ui.push('create'); types.push(state.type); } };
+  const leaf = { view: { getViewType: () => currentViewType }, async setViewState(state: { type: string }) { currentViewType = state.type; ui.push('create'); types.push(state.type); } };
+  let currentViewType = 'tag-ontology-graph';
   const vault: {
     configDir: string; getAbstractFileByPath(path: string): File | Folder | null; getMarkdownFiles(): unknown[];
     text: string; writes: string[]; adapterWrites: string[]; existing: Set<string>; created: string[]; targetAppearsOnFolderCreate: boolean;
@@ -216,12 +217,13 @@ async function setup(saved?: Promise<unknown>, env: { appLanguage?: string; api1
   const module = new SourceTextModule(code.code, { context });
   await module.link(specifier => {
     const exports: Record<string, unknown> = specifier === 'obsidian'
-      ? { requireApiVersion: (version: string) => version === '1.8.7' ? api187 : modernSettings, getLanguage: () => appLanguage, moment: { locale: () => appLanguage }, Modal: TestModal, Plugin, ItemView: class {}, PluginSettingTab: TestPluginSettingTab, Setting: TestSetting, TFile: File, getAllTags: (cache?: { tags?: string[] }) => cache?.tags ?? [],
+      ? { requireApiVersion: (version: string) => version === '1.8.7' ? api187 : modernSettings, getLanguage: () => appLanguage, moment: { locale: () => appLanguage }, Platform: { isMobile: false }, Modal: TestModal, Plugin, ItemView: class {}, PluginSettingTab: TestPluginSettingTab, Setting: TestSetting, TFile: File, getAllTags: (cache?: { tags?: string[] }) => cache?.tags ?? [],
         Notice: class { constructor(message: string) { notices.push(message); } } }
       : specifier === 'tag-ontology/view' ? { ...view }
       : specifier === './palettes.ts' ? { ...palettes }
       : specifier === './settings.ts' ? { ...settings }
       : specifier === 'tag-ontology' ? { ...coreModule }
+      : specifier === './graph2d.ts' ? { VIEW_GRAPH: 'tag-ontology-graph', Graph2DView: class {} }
       : specifier === './graph3d.ts' ? { VIEW_3D: 'tag-ontology-3d', Graph3DView: class {} }
       : specifier === './explorer.ts' ? { VIEW_EXPLORER: 'tag-ontology-explorer', ExplorerView: class {} }
       : { NativeGraphs, PANEL_VIEW: 'tag-ontology-panel' };
@@ -272,35 +274,39 @@ test('opening a graph still loads the dictionary, attaches and reveals it, and b
   assert.deepEqual(t.ui, ['create', 'reveal']);
 });
 
-test('opening the 3D mode uses a graph tab and the sidebar', async () => {
+test('opening the 3D mode uses the standalone graph tab by default, and uses core graph when integrateCoreGraph is enabled', async () => {
   const t = await setup();
   await t.plugin.openView('3d');
-  assert.deepEqual(t.types, ['graph']);
+  assert.deepEqual(t.types, ['tag-ontology-graph']);
   assert.deepEqual(t.plugin.native.modes, ['3d']);
   assert.deepEqual(t.plugin.native.calls, ['refresh:false', 'panel:true']);
   assert.deepEqual(t.ui, ['create', 'reveal']);
+
+  t.plugin.settings.integrateCoreGraph = true;
+  await t.plugin.openView('2d', true);
+  assert.deepEqual(t.types, ['tag-ontology-graph', 'graph']);
 });
 
-test('opening the 3D mode reuses a graph tab and makes it active', async () => {
+test('opening the 3D mode reuses a standalone graph tab and makes it active', async () => {
   const t = await setup();
-  t.open.set('graph', [t.leaf]);
+  t.open.set('tag-ontology-graph', [t.leaf]);
   await t.plugin.openView('3d');
   assert.deepEqual(t.types, []);
   // Revealing only brings the tab to the front; keys like Ctrl+W would still go to the tab that was active.
   assert.deepEqual(t.ui, ['reveal', 'focus']);
 });
 
-test('Open graph opens the 2D graph even with a 3D tab open', async () => {
+test('Open graph opens the standalone 2D graph even with a 3D tab open', async () => {
   const t = await setup();
   t.open.set('tag-ontology-3d', [t.leaf]);
   t.commands.get('open-graph')!(); await settle();
-  assert.deepEqual(t.types, ['graph']);
+  assert.deepEqual(t.types, ['tag-ontology-graph']);
 });
 
 test('explicit new-tab opening creates a graph even when another graph already exists', async () => {
-  const t = await setup(); t.open.set('graph', [t.leaf]);
+  const t = await setup(); t.open.set('tag-ontology-graph', [t.leaf]);
   await t.plugin.openView('explorer', true);
-  assert.deepEqual(t.types, ['graph']);
+  assert.deepEqual(t.types, ['tag-ontology-graph']);
   assert.deepEqual(t.plugin.native.modes, ['explorer']);
   assert.deepEqual(t.ui, ['create', 'reveal']);
 });
@@ -309,7 +315,7 @@ test('Open 3D graph is offered only while the 3D view is on, and turning it off 
   const t = await setup();
   assert.equal(t.offered.get('open-3d-graph')!(), true);
   t.commands.get('open-3d-graph')!(); await settle();
-  assert.deepEqual(t.types, ['graph']);
+  assert.deepEqual(t.types, ['tag-ontology-graph']);
   assert.deepEqual(t.plugin.native.modes, ['3d']);
   const tab = { closed: false, detach() { tab.closed = true; } };
   t.open.set('tag-ontology-3d', [tab]);
@@ -323,7 +329,7 @@ test('Open ontology explorer is offered only while the explorer is on, and turni
   const t = await setup();
   assert.equal(t.offered.get('open-explorer')!(), true);
   t.commands.get('open-explorer')!(); await settle();
-  assert.deepEqual(t.types, ['graph']);
+  assert.deepEqual(t.types, ['tag-ontology-graph']);
   assert.deepEqual(t.plugin.native.modes, ['explorer']);
   const tab = { closed: false, detach() { tab.closed = true; } };
   t.open.set('tag-ontology-explorer', [tab]);
@@ -1268,6 +1274,22 @@ test('gradient presets resample on resize, survive settings reopen, and hand edi
 });
 
 
+test('graph panel changes write data.json once they settle, and a pending write runs on unload', async () => {
+  const t = await setup(); t.ready(); await settle(); t.runTimers(); await settle();
+  const before = t.savedWrites.length;
+  const plugin = t.plugin as unknown as { saveStateSoon(): void; settings: settings.Settings };
+  plugin.settings.labelSize = 1.1; plugin.saveStateSoon();
+  plugin.settings.labelSize = 1.2; plugin.saveStateSoon();
+  assert.equal(t.savedWrites.length, before, 'nothing is written while the slider moves');
+  t.runTimers(); await settle();
+  assert.equal(t.savedWrites.length, before + 1, 'one write once it settles');
+  assert.equal((t.savedWrites.at(-1) as settings.Settings).labelSize, 1.2);
+  plugin.settings.labelSize = 1.3; plugin.saveStateSoon();
+  t.unload(); await settle();
+  assert.equal(t.savedWrites.length, before + 2, 'unload flushes the pending write');
+  assert.equal((t.savedWrites.at(-1) as settings.Settings).labelSize, 1.3);
+});
+
 test('saving mindmap graph state or settings persists the other layouts expansion', async () => {
   const t = await setup(); t.ready(); await settle();
   t.plugin.settings.layout = 'mindmap'; t.plugin.settings.expanded = ['sec'];
@@ -1328,7 +1350,7 @@ test('modern and legacy settings keep the same sections, order and conditional v
     'Sidebar', 'Tag lists',
     'Focus', 'Focus mode',
     'Graph', 'Tag size mode', 'Tag size basis', 'Scale note size by links',
-    'Additional views', 'Enable vertical tree', 'Enable horizontal tree', 'Enable 3D view (beta)', 'Enable ontology explorer (beta)'];
+    'Additional views', 'Integrate with Obsidian core graph', 'Enable vertical tree', 'Enable horizontal tree', 'Enable 3D view (beta)', 'Enable ontology explorer (beta)'];
   for (const customColors of [true, false]) for (const hierarchyColors of [true, false]) {
     Object.assign(t.plugin.settings, { customColors, hierarchyColors });
     const modern = Array.from(tab.getSettingDefinitions()).flatMap(def => {
@@ -1555,8 +1577,8 @@ test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings r
 
   t.plugin.native.calls.length = 0;
   t.plugin.native.linkedCalls.length = 0;
-  await tab.setControlValue('tagSizeMode', 'cumulative');
-  assert.equal(t.plugin.settings.tagSizeMode, 'cumulative');
+  await tab.setControlValue('tagSizeMode', 'expanded');
+  assert.equal(t.plugin.settings.tagSizeMode, 'expanded');
   assert.deepEqual(t.plugin.native.calls, ['refresh:true']);
   assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 
@@ -1574,7 +1596,7 @@ test('tagSizeMode and tagSizeBasis settings persist and trigger 2D/3D settings r
   t.settingRows.length = 0;
   tab.display();
   const basisRow = t.settingRows.find(row => row.name === 'Tag size basis')!;
-  assert.equal(basisRow.dropdownValue, 'tag+link');
+  assert.equal(basisRow.dropdownValue, 'tag');
   t.plugin.native.calls.length = 0;
   t.plugin.native.linkedCalls.length = 0;
   await basisRow.dropdownChanged!('link');
@@ -1626,7 +1648,7 @@ test('display-only setting changes redraw views without reloading the dictionary
   assert.deepEqual(t.plugin.native.linkedCalls, ['settings']);
 
   t.plugin.native.calls.length = 0;
-  await tab.setControlValue('tagSizeMode', 'cumulative');
+  await tab.setControlValue('tagSizeMode', 'expanded');
   assert.equal(t.reads(), readsAfterStartup, 'tagSizeMode change does not re-read dictionary');
   assert.equal(noteScans, scansAfterStartup, 'tagSizeMode change does not rescan notes');
   assert.equal(t.plugin.model, modelBefore, 'tagSizeMode change keeps existing model');

@@ -23,21 +23,23 @@ test('plugin settings are the view settings plus the Obsidian-only fields', () =
   const legacy = { highlightColor: '#8b6cef', tagColor: '#8b6cef', layout: 'radial', customHierarchyPalette: ['#112233'],
     dictionaryPath: 'Tag-Dictionary.json', locationNoticeShown: true };
   assert.deepEqual(sanitizeSettings(legacy, '.obsidian'),
-    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true });
-  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false });
+    { ...sanitizeViewSettings(legacy, '.obsidian'), dictionaryPathExplicit: false, locationNoticeShown: true, integrateCoreGraph: false });
+  assert.deepEqual(DEFAULT_SETTINGS, { ...DEFAULT_VIEW_SETTINGS, dictionaryPathExplicit: false, locationNoticeShown: false, integrateCoreGraph: false });
   assert.deepEqual(sanitizeSettings(null, '.obsidian'), DEFAULT_SETTINGS);
+  assert.equal(sanitizeSettings({ integrateCoreGraph: true }, '.obsidian').integrateCoreGraph, true);
+  assert.equal(sanitizeSettings({ integrateCoreGraph: 'yes' }, '.obsidian').integrateCoreGraph, false);
 });
 
 test('sanitizes tagSizeMode and tagSizeBasis with defaults', () => {
-  assert.equal(DEFAULT_SETTINGS.tagSizeMode, 'visible');
-  assert.equal(DEFAULT_SETTINGS.tagSizeBasis, 'tag+link');
-  assert.equal(sanitizeSettings({ tagSizeMode: 'cumulative', tagSizeBasis: 'link' }, '.obsidian').tagSizeMode, 'cumulative');
-  assert.equal(sanitizeSettings({ tagSizeMode: 'cumulative', tagSizeBasis: 'link' }, '.obsidian').tagSizeBasis, 'link');
-  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag' }, '.obsidian').tagSizeMode, 'expanded');
-  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag' }, '.obsidian').tagSizeBasis, 'tag');
+  assert.equal(DEFAULT_SETTINGS.tagSizeMode, 'cumulative');
+  assert.equal(DEFAULT_SETTINGS.tagSizeBasis, 'tag');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'visible', tagSizeBasis: 'link' }, '.obsidian').tagSizeMode, 'visible');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'visible', tagSizeBasis: 'link' }, '.obsidian').tagSizeBasis, 'link');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag+link' }, '.obsidian').tagSizeMode, 'expanded');
+  assert.equal(sanitizeSettings({ tagSizeMode: 'expanded', tagSizeBasis: 'tag+link' }, '.obsidian').tagSizeBasis, 'tag+link');
   const invalid = sanitizeSettings({ tagSizeMode: 'invalid', tagSizeBasis: 123 }, '.obsidian');
-  assert.equal(invalid.tagSizeMode, 'visible');
-  assert.equal(invalid.tagSizeBasis, 'tag+link');
+  assert.equal(invalid.tagSizeMode, 'cumulative');
+  assert.equal(invalid.tagSizeBasis, 'tag');
 });
 
 test('sanitizes focusMode with legacy migration and noteLinkSize toggle', () => {

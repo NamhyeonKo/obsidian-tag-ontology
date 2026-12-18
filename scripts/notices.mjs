@@ -1,7 +1,21 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const read = (dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+
+function resolvePackage(name, from, root) {
+  const candidates = [];
+  for (const start of [from, realpathSync(from), root]) {
+    let cur = start;
+    while (true) {
+      candidates.push(join(cur, 'node_modules', name));
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+  return candidates.find(each => existsSync(join(each, 'package.json')));
+}
 
 // The licence of every package the bundle takes code from (the runtime dependencies and theirs), as one comment for the top of
 // main.js. MIT, ISC and BSD ask that their notice goes with every copy, and minifying drops the ones inside the code.
@@ -10,8 +24,7 @@ export function licenseNotice(root) {
   const found = new Map();
   const visit = (name, from) => {
     if (found.has(name)) return;
-    // npm puts a package next to the one that needs it only when versions clash; otherwise it is at the top.
-    const dir = [join(from, 'node_modules', name), join(root, 'node_modules', name)].find(each => existsSync(join(each, 'package.json')));
+    const dir = resolvePackage(name, from, root);
     if (!dir) throw new Error(`Dependency not installed: ${name}`);
     found.set(name, dir);
     for (const dependency of Object.keys(read(dir).dependencies ?? {})) visit(dependency, dir);
