@@ -7,497 +7,293 @@ import { Ontology } from 'tag-ontology';
 import * as settings from '../src/settings.ts';
 import * as view from 'tag-ontology/view';
 
-async function loadExplorer(over: { card?: Pick<typeof view, 'cardImage'>; layout?: Pick<typeof view, 'facetColors'>; cytoscape?: (opts: object) => object; loadCytoscape?: () => Promise<(opts: object) => object>; onMenu?: (items: { title: string; action: () => void }[]) => void } = {}) {
-  const code = await transform(readFileSync(new URL('../src/explorer.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm', target: 'es2022' });
-  const context = createContext({
-    createEl: () => ({ getContext: () => ({ fillRect() {}, measureText: () => ({ width: 20 }) }) }),
-    getComputedStyle: () => ({ getPropertyValue: () => '' }),
-    ResizeObserver: class { observe() {} disconnect() {} },
-    MutationObserver: class { observe() {} disconnect() {} },
-  });
-  class TFileStub { path = ''; stat = { mtime: Date.now() }; }
-  class MenuStub {
-    items: { title: string; action: () => void }[] = [];
-    addItem(fn: (item: { setTitle(t: string): unknown; setIcon(): unknown; onClick(cb: () => void): unknown }) => void) {
-      let title = '', action = () => {};
-      const item = {
-        setTitle(t: string) { title = t; return item; },
-        setIcon() { return item; },
-        onClick(cb: () => void) { action = cb; return item; },
-      };
-      fn(item);
-      this.items.push({ title, action });
-      return this;
-    }
-    addSeparator() { return this; }
-    showAtMouseEvent() { over.onMenu?.(this.items); }
-  }
-  const cyFactory = over.cytoscape ?? (() => ({}));
-  const module = new SourceTextModule(code.code, {
-    context,
-    importModuleDynamically: async () => {
-      const fn = over.loadCytoscape ? await over.loadCytoscape() : cyFactory;
-      const m = new SyntheticModule(['default'], function () { this.setExport('default', fn); }, { context });
-      await m.link(() => { throw new Error('unexpected'); }); await m.evaluate(); return m;
-    },
-  });
-  await module.link(specifier => {
-    const exports: Record<string, unknown> = specifier === 'obsidian' ? {
-      Component: class { register() {} registerEvent() {} registerDomEvent(el: { addEventListener?: (t: string, f: () => void) => void }, t: string, f: () => void) { el.addEventListener?.(t, f); } },
-      ItemView: class {}, Menu: MenuStub, TFile: TFileStub,
-      setIcon(el: { attrs?: Record<string, string> }, id: string) { if (el.attrs) el.attrs.icon = id; },
-      setTooltip(el: { attrs?: Record<string, string> }, label: string) { if (el.attrs) el.attrs['aria-label'] = label; },
-    }
-      : specifier === './graph-modes.ts' ? { graphModeBar() { return () => {}; } }
-      : specifier === './legend.ts' ? { renderDepthLegend() {} } : specifier === './settings.ts' ? { ...settings }
-      : specifier === 'tag-ontology/view' ? { ...view, ...over.card, ...over.layout }
-      : { TagSuggest: class {} };
-    return new SyntheticModule(Object.keys(exports), function () { for (const [key, value] of Object.entries(exports)) this.setExport(key, value); }, { context });
-  });
-  await module.evaluate();
-  return { TFile: TFileStub, View: (module.namespace as unknown as {
-    ExplorerCanvas: new(root: object, owner: object, leaf: object) => {
-      cy?: object;
-      open(): Promise<void>; focusOn(tag: string): void; fit(): void; paint(): void; onunload(): void;
-      tagCard(tag: string): view.Card;
-      chip(parent: object, text: string, tag: string): void;
-      size(c: view.Card): view.Size;
-      addNode(id: string, c: view.Card, data: Record<string, unknown>, position: view.Point): unknown;
-      draw(operation: string): void;
-      readTheme(): void; style(): unknown; changed(): void; refreshLocale(): void;
-    };
-  }).ExplorerCanvas };
+interface FakeEl {
+  classes: Set<string>;
+  attrs: Record<string, string>;
+  children: FakeEl[];
+  hidden: boolean;
+  textContent: string;
+  doc: { body: object };
+  events: Map<string, () => void>;
+  isShown(): boolean;
+  empty(): void;
+  addClass(cls: string): void;
+  createDiv(cls?: string): FakeEl;
+  createEl(tag: string, opts?: { cls?: string }): FakeEl;
+  setAttribute(k: string, v: string): void;
+  addEventListener(type: string, fn: () => void): void;
+  all(): FakeEl[];
 }
 
-test('explorer uses the chosen color mode, with facet colors only in Obsidian default mode', async () => {
-  const { View } = await loadExplorer();
-  const model = new Ontology({ root: { description: '', broader: [], facet: 'language' } }, []);
-  const owner = { model, settings: { ...settings.DEFAULT_SETTINGS }, tagColor(tag: string) {
-    return this.settings.hierarchyColors ? view.hierarchyColor(model, tag, this.settings.hierarchyPalette)! : '#123456';
-  } };
-  const canvas = new View({}, owner, {});
-  const chipColor = () => {
-    const css: Record<string, string> = {};
-    canvas.chip({ createEl: () => ({ setCssProps: (props: Record<string, string>) => Object.assign(css, props), addEventListener() {} }) }, '#root', 'root');
-    return css['--tag-ontology-tags'];
+function fakeEl(shown: () => boolean, doc = { body: {} }): FakeEl {
+  const el: FakeEl = {
+    classes: new Set(),
+    attrs: {},
+    children: [],
+    hidden: false,
+    textContent: '',
+    doc,
+    events: new Map(),
+    isShown: shown,
+    empty() { this.children.length = 0; },
+    addClass(cls: string) { for (const c of cls.split(/\s+/)) if (c) this.classes.add(c); },
+    createDiv(cls?: string) {
+      const child = fakeEl(shown, doc);
+      if (cls) child.addClass(cls);
+      this.children.push(child);
+      return child;
+    },
+    createEl(_tag: string, opts?: { cls?: string }) {
+      const child = fakeEl(shown, doc);
+      if (opts?.cls) child.addClass(opts.cls);
+      this.children.push(child);
+      return child;
+    },
+    setAttribute(k: string, v: string) { this.attrs[k] = v; },
+    addEventListener(type: string, fn: () => void) { this.events.set(type, fn); },
+    all() { return [this, ...this.children.flatMap(child => child.all())]; },
   };
-  assert.equal(chipColor(), undefined, 'default mode inherits the graph tag color');
-  assert.equal(canvas.tagCard('root').color, '#4ea1ff');
-  owner.settings.customColors = true;
-  assert.equal(chipColor(), '#123456');
-  assert.equal(canvas.tagCard('root').color, '#123456');
-  owner.settings.hierarchyColors = true;
-  assert.equal(canvas.tagCard('root').color, view.PALETTE[0]);
-  assert.equal(chipColor(), view.PALETTE[0]);
-  owner.settings.customColors = false;
-  assert.equal(chipColor(), undefined, 'switching back does not retain a custom color');
-});
+  return el;
+}
 
-test('explorer caches facet colors per model and computes card height without building SVG', async () => {
-  let facetCalls = 0, imageCalls = 0;
-  const { View } = await loadExplorer({
-    layout: { facetColors: facets => { facetCalls++; return view.facetColors(facets); } },
-    card: { cardImage: (c, theme, measure) => { imageCalls++; return view.cardImage(c, theme, measure); } },
+interface InnerCallbacks {
+  onClickTag(tag: string): void;
+  onShowNote(path: string): void;
+  onOpenNote(path: string): void;
+  onShowGroup(tag: string, notes: view.DatedNote[]): void;
+  onGroupsChange?(groups: Record<string, view.DatedNote[]>): void;
+  onStatusChange?(text: string): void;
+  onMoveChange?(): void;
+}
+
+async function loadExplorer() {
+  const code = await transform(readFileSync(new URL('../src/explorer.ts', import.meta.url), 'utf8'), {
+    loader: 'ts',
+    format: 'esm',
+    target: 'es2022',
   });
-  const first = new Ontology({ root: { description: '', broader: [], facet: 'a' }, leaf: { description: '', broader: ['root'], facet: 'b' } }, []);
-  const owner = { model: first, settings: { ...settings.DEFAULT_SETTINGS, customColors: true }, tagColor: () => '#123456' };
-  const customView = new View({}, owner, {});
-  customView.tagCard('root');
-  assert.equal(facetCalls, 0, 'custom colors skip facet color indexing');
+  let mutationCb: (() => void) | undefined;
+  const context = createContext({
+    MutationObserver: class {
+      constructor(cb: () => void) { mutationCb = cb; }
+      observe() {}
+      disconnect() {}
+    },
+  });
 
-  owner.settings.customColors = false;
-  const canvas = new View({}, owner, {});
-  const rootCard = canvas.tagCard('root');
-  canvas.tagCard('leaf');
-  assert.equal(facetCalls, 1, 'facet colors are indexed once per ontology model');
-
-  owner.model = new Ontology({ root: { description: '', broader: [], facet: 'c' } }, []);
-  canvas.tagCard('root');
-  assert.equal(facetCalls, 2, 'replacing the model invalidates cached facet colors');
-
-  const size = canvas.size(rootCard);
-  assert.equal(size.w, 230); assert.equal(size.h, 120);
-  assert.equal(imageCalls, 0, 'size() reads cardHeight without generating SVG');
-
-  let added = 0;
-  canvas.cy = { add: () => { added++; return {}; } };
-  canvas.addNode('tag:root', rootCard, { type: 'tag', tag: 'root' }, { x: 0, y: 0 });
-  assert.equal(added, 1);
-  assert.equal(imageCalls, 1, 'addNode() generates SVG once');
-
-  let restyled = 0;
-  canvas.cy = {
-    nodes: (sel?: string) => sel ? [] : { forEach() {} },
-    edges: () => ({ filter: () => ({ remove() {} }) }),
-    style: () => { restyled++; },
+  const calls = {
+    updates: [] as { sourceKey: string; model: Ontology; documents: readonly view.DatedNote[]; settings: settings.Settings; fallbackAccent?: string }[],
+    selected: [] as (string | null)[],
+    visible: [] as boolean[],
+    recolored: 0,
+    localeRefreshes: 0,
+    cleared: 0,
+    fitted: 0,
+    destroyed: 0,
+    centered: [] as string[],
+    added: [] as string[],
+    renamedTags: [] as [string, string][],
+    renamedNotes: [] as [string, string][],
+    takenOut: [] as [string, readonly string[]][],
+    canRecenter: false,
+    callbacks: undefined as InnerCallbacks | undefined,
   };
-  canvas.readTheme = () => {};
-  canvas.draw('settings');
-  assert.equal(restyled, 1, 'explorer redraws colors when settings change');
-});
 
-test('explorer recenter tracks selection, pan/zoom, fit, tap, and clear canvas', async () => {
-  class El {
-    children: El[] = []; classes = new Set<string>(); attrs: Record<string, string> = {}; hidden = false; text = '';
-    events = new Map<string, ((e?: unknown) => void)[]>();
-    doc = { body: {} };
-    createDiv(options: string | { cls?: string; text?: string } = '') {
-      const child = new El(), cls = typeof options === 'string' ? options : options.cls ?? '';
-      for (const c of cls.split(' ')) if (c) child.classes.add(c);
-      this.children.push(child); return child;
+  class FakeExplorerGraphCanvas {
+    constructor(_parent: unknown, _adapter: unknown, cb: InnerCallbacks) {
+      calls.callbacks = cb;
     }
-    createEl(_tag: string, opts?: { cls?: string; text?: string }) { return this.createDiv(opts?.cls); }
-    setText(t: string) { this.text = t; }
-    setAttribute(k: string, v: string) { this.attrs[k] = v; }
-    setCssProps() {}
-    querySelectorAll() { return []; } querySelector() { return null; }
-    addClass(cls: string) { this.classes.add(cls); } removeClass(cls: string) { this.classes.delete(cls); }
-    toggleClass(cls: string, on: boolean) { if (on) this.classes.add(cls); else this.classes.delete(cls); }
-    empty() { this.children = []; } isShown() { return true; }
-    addEventListener(type: string, fn: (e?: unknown) => void) { const list = this.events.get(type) ?? []; list.push(fn); this.events.set(type, list); }
-    all(): El[] { return [this, ...this.children.flatMap(c => c.all())]; }
+    setVisible(v: boolean) { calls.visible.push(v); }
+    update(input: (typeof calls.updates)[number]) { calls.updates.push(input); }
+    setSelected(tag: string | null) { calls.selected.push(tag); }
+    addTag(tag: string) { calls.added.push(tag); }
+    fit() { calls.fitted++; }
+    centerOn(tag: string) { calls.centered.push(tag); }
+    clearCanvas() { calls.cleared++; }
+    renameTag(from: string, to: string) { calls.renamedTags.push([from, to]); }
+    renameNote(from: string, to: string) { calls.renamedNotes.push([from, to]); }
+    groupNotes(tag: string) { return tag === 'g' ? [{ path: 'a.md', mtime: 10 }] : undefined; }
+    takeOut(tag: string, paths: readonly string[]) { calls.takenOut.push([tag, paths]); }
+    refreshTheme() { calls.recolored++; }
+    refreshLocale() { calls.localeRefreshes++; }
+    canRecenter() { return calls.canRecenter; }
+    statusText() { return '0 tags'; }
+    destroy() { calls.destroyed++; }
   }
-  const nodes = new Map<string, { data: Record<string, unknown>; pos: { x: number; y: number }; selected: boolean }>();
-  const handlers: { event: string; selector?: string; fn: (e?: unknown) => void }[] = [];
-  interface NodeStub {
-    empty(): boolean; nonempty(): boolean; id(): string;
-    data(k?: string | Record<string, unknown>): unknown; position(): { x: number; y: number };
-    selected(): boolean; select(): NodeStub; unselect(): NodeStub;
-    forEach(fn: (item: NodeStub) => void): void; remove(): void;
-  }
-  const wrap = (id?: string): NodeStub => {
-    const entry = id ? nodes.get(id) : undefined;
-    return {
-      empty: () => !entry, nonempty: () => !!entry, id: () => id ?? '',
-      data: (k?: string | Record<string, unknown>) => k && typeof k === 'object' ? (entry && Object.assign(entry.data, k), entry?.data) : k ? entry?.data[k] : entry?.data,
-      position: () => entry?.pos ?? { x: 0, y: 0 },
-      selected: () => !!entry?.selected,
-      select() { if (entry) entry.selected = true; return this; },
-      unselect() { if (entry) entry.selected = false; return this; },
-      forEach(fn: (item: NodeStub) => void) { for (const key of nodes.keys()) fn(wrap(key)); },
-      remove() { if (id) nodes.delete(id); },
+
+  let legendCalls = 0;
+  let syncModesCalls = 0;
+
+  const module = new SourceTextModule(code.code, { context });
+  await module.link(specifier => {
+    const exports: Record<string, unknown> = specifier === 'obsidian' ? {
+      Component: class { register() {} registerEvent() {} },
+      ItemView: class {},
+      setIcon(el: FakeEl, id: string) { el.attrs.icon = id; },
+      setTooltip(el: FakeEl, label: string) { el.attrs['aria-label'] = label; },
+    }
+      : specifier === '@tag-ontology/ui/explorer' ? { ExplorerGraphCanvas: FakeExplorerGraphCanvas }
+      : specifier === './ui-adapter.ts' ? { createObsidianGraphAdapter: () => ({}) }
+      : specifier === './graph-modes.ts' ? { graphModeBar: () => () => { syncModesCalls++; } }
+      : specifier === './legend.ts' ? { renderDepthLegend: () => { legendCalls++; return () => {}; } }
+      : specifier === 'tag-ontology/view' ? { ...view }
+      : {};
+    return new SyntheticModule(Object.keys(exports), function () {
+      for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
+    }, { context });
+  });
+  await module.evaluate();
+
+  const ExplorerCanvas = (module.namespace as unknown as {
+    ExplorerCanvas: new(root: FakeEl, owner: object, leaf: object) => {
+      open(): Promise<void>;
+      setVisible(v: boolean): void;
+      onResize(): void;
+      draw(op: string): void;
+      paint(): void;
+      refreshLocale(): void;
+      has(tag: string): boolean;
+      focusOn(tag: string): void;
+      fit(): void;
+      renamed(from: string, to: string): void;
+      groupNotes(tag: string): view.DatedNote[] | undefined;
+      takeOut(tag: string, paths: string[]): void;
+      onunload(): void;
     };
+  }).ExplorerCanvas;
+
+  return {
+    ExplorerCanvas,
+    calls,
+    triggerMutation: () => mutationCb?.(),
+    counts: () => ({ legendCalls, syncModesCalls }),
   };
-  let animates = 0;
-  const fakeCy = {
-    width: () => 800,
-    on(event: string, arg2: string | ((e?: unknown) => void), arg3?: (e?: unknown) => void) {
-      for (const e of event.split(' ')) handlers.push({ event: e, selector: typeof arg2 === 'string' ? arg2 : undefined, fn: typeof arg2 === 'string' ? arg3! : arg2 });
-    },
-    getElementById: (id: string) => wrap(id),
-    nodes: (sel?: string) => {
-      const list = [...nodes.keys()].filter(id => !sel || (sel === '[type="group"]' ? id.startsWith('group:') : true)).map(wrap);
-      return Object.assign(list, {
-        empty: () => list.length === 0, nonempty: () => list.length > 0,
-      });
-    },
-    edges: () => ({ filter: () => ({ remove() {} }), remove() {} }),
-    elements: () => ({
-      unselect() { for (const n of nodes.values()) n.selected = false; },
-      remove() { nodes.clear(); },
-    }),
-    add(spec: { group: string; data: Record<string, unknown>; position: { x: number; y: number } }) {
-      const id = String(spec.data.id);
-      nodes.set(id, { data: spec.data, pos: spec.position, selected: false });
-      return wrap(id);
-    },
-    zoom() { handlers.filter(h => h.event === 'zoom').forEach(h => h.fn()); },
-    center() { handlers.filter(h => h.event === 'pan').forEach(h => h.fn()); },
-    animate(_spec: unknown, opts?: { complete?: () => void }) {
-      animates++;
-      handlers.filter(h => h.event === 'pan').forEach(h => h.fn());
-      opts?.complete?.();
-    },
-    style() {}, resize() {}, destroy() {},
-  };
-  const model = new Ontology({ a: { description: '', broader: [] }, b: { description: '', broader: [] } }, []);
+}
+
+test('explorer delegates rendering, documents, rename, and callbacks to @tag-ontology/ui/explorer', async () => {
+  const { ExplorerCanvas, calls } = await loadExplorer();
+  const model = new Ontology({ root: { description: '', broader: [] } }, [{ path: 'a.md', tags: ['root'] }]);
+  const shown = true;
+  const root = fakeEl(() => shown);
+  const events = { clicked: [] as string[], opened: [] as string[], shownNotes: [] as string[], renamed: [] as [string, string][], panels: 0, linked: 0, unlinked: 0 };
+  let renameHandler: ((file: { path: string }, oldPath: string) => void) | undefined;
   const owner = {
-    model, settings: { ...settings.DEFAULT_SETTINGS },
+    model,
+    settings: { ...settings.DEFAULT_SETTINGS },
+    tagColor: () => '#abcdef',
+    app: {
+      vault: {
+        getName: () => 'TestVault',
+        getMarkdownFiles: () => [{ path: 'a.md', stat: { mtime: 42 } }],
+        on: (name: string, fn: (file: { path: string }, oldPath: string) => void) => { if (name === 'rename') renameHandler = fn; },
+      },
+      workspace: { on: () => {} },
+    },
     native: {
-      selectedTag: undefined as string | undefined,
+      selectedTag: 'root' as string | undefined,
       explorer: undefined as unknown,
-      renderPanel() {}, link() {}, unlink() {},
-      clickTag(tag: string) { this.selectedTag = tag; },
+      link() { events.linked++; },
+      unlink() { events.unlinked++; },
+      renderPanel() { events.panels++; },
+      clickTag(tag: string) { events.clicked.push(tag); },
+      showNote(path: string) { events.shownNotes.push(path); },
+      openNote(path: string) { events.opened.push(path); },
+      showGroup() {},
+      noteRenamed(oldPath: string, newPath: string) { events.renamed.push([oldPath, newPath]); },
+      checkDictionary() {},
     },
-    tagColor: () => '#123456',
-    app: { workspace: { on: () => () => {} }, vault: { on: () => () => {}, getAbstractFileByPath: () => null }, metadataCache: { on: () => () => {} } },
   };
-  const { View } = await loadExplorer({ cytoscape: () => fakeCy });
-  const root = new El(), canvas = new View(root, owner, {});
+
+  const canvas = new ExplorerCanvas(root, owner, {});
+  canvas.setVisible(true);
   await canvas.open();
-  const recenter = root.all().find(el => el.classes.has('tag-ontology-recenter'))!;
-  const recenterBtn = root.all().find(el => el.attrs['aria-label'] === 'Center on selected tag')!;
-  const fitBtn = root.all().find(el => el.attrs['aria-label'] === 'Fit')!;
-  const clearBtn = root.all().find(el => el.attrs['aria-label'] === 'Clear canvas')!;
-  const emitPan = () => handlers.filter(h => h.event === 'pan' && !h.selector).forEach(h => h.fn());
-  const emitTap = (tag: string) => handlers.find(h => h.event === 'tap' && h.selector === 'node[type="tag"]')!.fn({ target: wrap('tag:' + tag) });
 
-  assert.equal(recenter.hidden, true, 'hidden before any tag card is on canvas');
+  assert.equal(events.linked, 1);
+  assert.equal(calls.updates.length, 1);
+  assert.equal(calls.updates[0]!.sourceKey, 'TestVault');
+  assert.equal(calls.updates[0]!.documents.length, 1);
+  assert.equal(calls.updates[0]!.documents[0]!.path, 'a.md');
+  assert.equal(calls.updates[0]!.documents[0]!.mtime, 42);
+  assert.equal(calls.updates[0]!.fallbackAccent, '#abcdef');
+  assert.equal(canvas.has('root'), true);
+  assert.equal(canvas.has('missing'), false);
 
-  owner.native.selectedTag = 'a';
-  canvas.paint();
-  assert.equal(recenter.hidden, true, 'stays hidden while selected tag has no card on canvas');
+  calls.callbacks!.onClickTag('root');
+  calls.callbacks!.onShowNote('a.md');
+  calls.callbacks!.onOpenNote('a.md');
+  assert.deepEqual(events.clicked, ['root']);
+  assert.deepEqual(events.shownNotes, ['a.md']);
+  assert.deepEqual(events.opened, ['a.md']);
 
-  canvas.focusOn('a');
-  assert.equal(recenter.hidden, true, 'adding and centering hides recenter');
+  renameHandler?.({ path: 'b.md' }, 'a.md');
+  canvas.renamed('root', 'base');
+  assert.deepEqual(events.renamed, [['a.md', 'b.md']]);
+  assert.deepEqual(calls.renamedNotes, [['a.md', 'b.md']]);
+  assert.deepEqual(calls.renamedTags, [['root', 'base']]);
+  assert.deepEqual(canvas.groupNotes('g'), [{ path: 'a.md', mtime: 10 }]);
+  canvas.takeOut('g', ['a.md']);
+  assert.deepEqual(calls.takenOut, [['g', ['a.md']]]);
 
-  emitPan();
-  assert.equal(recenter.hidden, false, 'panning away shows recenter');
-
-  recenterBtn.events.get('click')![0]();
-  assert.equal(recenter.hidden, true, 'clicking recenter animates back without re-showing button');
-
-  fitBtn.events.get('click')![0]();
-  assert.equal(recenter.hidden, false, 'Fit marks viewport moved and shows recenter');
-
-  canvas.focusOn('b');
-  emitTap('b');
-  assert.equal(recenter.hidden, true, 'tapping an already-centered tag keeps recenter hidden');
-
-  emitTap('a');
-  assert.equal(recenter.hidden, false, 'tapping another off-center tag does not hide recenter');
-
-  recenterBtn.events.get('click')![0]();
-  assert.equal(recenter.hidden, true, 'centering on tapped tag hides recenter');
-
-  handlers.filter(h => h.event === 'zoom' && !h.selector).forEach(h => h.fn());
-  assert.equal(recenter.hidden, false, 'zooming shows recenter');
-
-  const before = animates;
-  canvas.fit();
-  assert.equal(animates, before + 1, 'public fit() frames populated Explorer canvas');
-
-  clearBtn.events.get('click')![0]();
-  assert.equal(recenter.hidden, true, 'Clear canvas removes cards and hides recenter');
-  canvas.fit();
-  assert.equal(animates, before + 1, 'fit() skips empty Explorer canvas');
-
-  try {
-    canvas.focusOn('a');
-    const cardBefore = fakeCy.getElementById('tag:a').data('img');
-    view.setLocale('ko');
-    (canvas as unknown as { refreshLocale(): void }).refreshLocale();
-    assert.notEqual(fakeCy.getElementById('tag:a').data('img'), cardBefore, 'refreshLocale redraws mounted cards');
-    assert.equal(recenterBtn.attrs['aria-label'], '선택한 태그로 가운데 이동');
-    assert.equal(fitBtn.attrs['aria-label'], '화면에 맞추기');
-    assert.equal(clearBtn.attrs['aria-label'], '캔버스 비우기');
-    const start = root.all().find(el => el.classes.has('tag-ontology-explorer-start'))!;
-    assert.ok(start.all().some(el => el.text === '어디서 시작할까요?'));
-    const status = root.all().find(el => el.classes.has('tag-ontology-status')) as unknown as { textContent: string };
-    assert.equal(status.textContent, '태그 1개 · 노트 1개 · 그룹 0개');
-    assert.deepEqual(JSON.parse(JSON.stringify(canvas.tagCard('a').rows)), [['직접 연결 노트', '0'], ['하위 태그 포함', '0'], ['하위 태그', '0']]);
-  } finally {
-    view.setLocale('en');
-  }
   canvas.onunload();
+  assert.equal(events.unlinked, 1);
+  assert.equal(calls.destroyed, 1);
+  assert.equal(owner.native.explorer, undefined);
 });
 
-test('explorer links early before cytoscape loads and localizes note/group cards, relative times, and context menus on refreshLocale', async () => {
-  class El {
-    children: El[] = []; classes = new Set<string>(); attrs: Record<string, string> = {}; hidden = false; text = '';
-    events = new Map<string, ((e?: unknown) => void)[]>();
-    doc = { body: { style: '' } };
-    createDiv(options: string | { cls?: string; text?: string } = '') {
-      const child = new El(), cls = typeof options === 'string' ? options : options.cls ?? '';
-      for (const c of cls.split(' ')) if (c) child.classes.add(c);
-      if (typeof options === 'object' && options.text !== undefined) child.text = options.text;
-      this.children.push(child); return child;
-    }
-    createEl(_tag: string, opts?: { cls?: string; text?: string }) { return this.createDiv(opts ?? {}); }
-    setText(t: string) { this.text = t; }
-    setAttribute(k: string, v: string) { this.attrs[k] = v; }
-    setCssProps() {}
-    querySelectorAll() { return []; } querySelector() { return null; }
-    addClass(cls: string) { this.classes.add(cls); } removeClass(cls: string) { this.classes.delete(cls); }
-    toggleClass(cls: string, on: boolean) { if (on) this.classes.add(cls); else this.classes.delete(cls); }
-    empty() { this.children = []; } isShown() { return true; }
-    addEventListener(type: string, fn: (e?: unknown) => void) { const list = this.events.get(type) ?? []; list.push(fn); this.events.set(type, list); }
-    all(): El[] { return [this, ...this.children.flatMap(c => c.all())]; }
-  }
-  const nodes = new Map<string, { data: Record<string, unknown>; pos: { x: number; y: number }; selected: boolean }>();
-  const handlers: { event: string; selector?: string; fn: (e?: unknown) => void }[] = [];
-  const menus: { title: string; action: () => void }[][] = [];
-  interface ColStub { empty(): boolean; boundingBox(): { x1: number; y1: number; x2: number; y2: number }; union(other: { id?: () => string }): ColStub }
-  interface NodeStub extends ColStub {
-    nonempty(): boolean; id(): string;
-    data(k?: string | Record<string, unknown>): unknown; position(): { x: number; y: number };
-    selected(): boolean; select(): NodeStub; unselect(): NodeStub;
-    forEach(fn: (item: NodeStub) => void): void; remove(): void;
-  }
-  const makeCol = (ids: string[]): ColStub => ({
-    empty: () => ids.length === 0,
-    boundingBox: () => ({ x1: 0, y1: 0, x2: 10, y2: 10 }),
-    union: (other: { id?: () => string }) => makeCol(other.id ? [...ids, other.id()] : ids),
-  });
-  const wrap = (id?: string): NodeStub => {
-    const entry = id ? nodes.get(id) : undefined;
-    return {
-      empty: () => !entry, nonempty: () => !!entry, id: () => id ?? '',
-      data: (k?: string | Record<string, unknown>) => k && typeof k === 'object' ? (entry && Object.assign(entry.data, k), entry?.data) : k ? entry?.data[k] : entry?.data,
-      position: () => entry?.pos ?? { x: 0, y: 0 },
-      selected: () => !!entry?.selected,
-      select() { if (entry) entry.selected = true; return this; },
-      unselect() { if (entry) entry.selected = false; return this; },
-      forEach(fn: (item: NodeStub) => void) { for (const key of nodes.keys()) fn(wrap(key)); },
-      remove() { if (id) nodes.delete(id); },
-      boundingBox: () => ({ x1: 0, y1: 0, x2: 10, y2: 10 }),
-      union: (other: { id?: () => string }) => makeCol([id ?? '', ...(other.id ? [other.id()] : [])]),
-    };
-  };
-  const fakeCy = {
-    width: () => 800,
-    extent: () => ({ x1: -100, y1: -100, x2: 900, y2: 700 }),
-    collection: () => makeCol([]),
-    on(event: string, arg2: string | ((e?: unknown) => void), arg3?: (e?: unknown) => void) {
-      for (const e of event.split(' ')) handlers.push({ event: e, selector: typeof arg2 === 'string' ? arg2 : undefined, fn: typeof arg2 === 'string' ? arg3! : arg2 });
-    },
-    getElementById: (id: string) => wrap(id),
-    nodes: (sel?: string) => {
-      const prefix = sel === '[type="group"]' ? 'group:' : sel === '[type="note"]' ? 'note:' : sel === '[type="tag"]' ? 'tag:' : '';
-      const list = [...nodes.keys()].filter(id => !prefix || id.startsWith(prefix)).map(wrap);
-      return Object.assign(list, { empty: () => list.length === 0, nonempty: () => list.length > 0 });
-    },
-    edges: () => ({ filter: () => ({ remove() {} }), remove() {} }),
-    elements: () => ({ unselect() { for (const n of nodes.values()) n.selected = false; }, remove() { nodes.clear(); } }),
-    add(spec: { group: string; data: Record<string, unknown>; position: { x: number; y: number } }) {
-      const id = String(spec.data.id);
-      nodes.set(id, { data: spec.data, pos: spec.position, selected: false });
-      return wrap(id);
-    },
-    zoom() { handlers.filter(h => h.event === 'zoom').forEach(h => h.fn()); },
-    center() {}, animate() {}, style() {}, resize() {}, destroy() {},
-  };
-  let resolveCy!: (fn: (opts: object) => object) => void;
-  const { TFile, View } = await loadExplorer({
-    loadCytoscape: () => new Promise(res => { resolveCy = res; }),
-    onMenu: items => menus.push(items),
-  });
-  const recentMtime = Date.now() - 2 * 864e5;
-  const linked = new Set<object>();
-  const model = new Ontology(
-    { a: { description: '', broader: [], related: ['c'] }, b: { description: '', broader: [] }, c: { description: '', broader: ['a'] } },
-    [{ path: 'notes/alpha.md', tags: ['a'] }, ...Array.from({ length: 16 }, (_, i) => ({ path: `notes/b${i}.md`, tags: ['b'] }))],
-  );
+test('explorer defers hidden draw and theme mutations until visible, and updates recenter and locale', async () => {
+  const { ExplorerCanvas, calls, triggerMutation, counts } = await loadExplorer();
+  const model = new Ontology({ root: { description: '', broader: [] } }, []);
+  let shown = true;
+  const root = fakeEl(() => shown);
+  let cssHandler: (() => void) | undefined;
   const owner = {
-    model, settings: { ...settings.DEFAULT_SETTINGS },
-    native: { selectedTag: undefined, explorer: undefined, renderPanel() {}, link(v: object) { linked.add(v); }, unlink(v: object) { linked.delete(v); }, clickTag() {} },
-    tagColor: () => '#123456',
+    model,
+    settings: { ...settings.DEFAULT_SETTINGS },
+    tagColor: () => '#112233',
     app: {
-      workspace: { on: () => () => {} },
-      vault: { on: () => () => {}, getAbstractFileByPath: (p: string) => Object.assign(new TFile(), { path: p, stat: { mtime: recentMtime } }) },
-      metadataCache: { on: () => () => {} },
+      vault: { getName: () => 'V', getMarkdownFiles: () => [], on: () => {} },
+      workspace: { on: (name: string, fn: () => void) => { if (name === 'css-change') cssHandler = fn; } },
+    },
+    native: {
+      selectedTag: 'root',
+      explorer: undefined as unknown,
+      link() {}, unlink() {}, renderPanel() {}, clickTag() {}, showNote() {}, openNote() {}, showGroup() {}, noteRenamed() {}, checkDictionary() {},
     },
   };
-  const root = new El(), canvas = new View(root, owner, {});
-  const opening = canvas.open();
-  await Promise.resolve();
-  try {
-    // Linked synchronously before dynamic cytoscape import resolves; early refreshLocale still translates start screen + buttons.
-    assert.equal(linked.has(canvas), true);
-    view.setLocale('ko');
-    canvas.refreshLocale();
-    assert.ok(root.all().some(el => el.attrs['aria-label'] === '화면에 맞추기'));
-    assert.ok(root.all().some(el => el.text === '어디서 시작할까요?'));
 
-    view.setLocale('en');
-    canvas.refreshLocale();
-    resolveCy(() => fakeCy);
-    await opening;
+  const canvas = new ExplorerCanvas(root, owner, {});
+  canvas.setVisible(true);
+  await canvas.open();
+  assert.equal(calls.updates.length, 1);
 
-    canvas.focusOn('a');
-    canvas.focusOn('b');
-    const cxt = (selector: string, id: string) => handlers.find(h => h.event === 'cxttap' && h.selector === selector)!.fn({ target: wrap(id) });
-    cxt('node[type="tag"]', 'tag:a');
-    menus.at(-1)!.find(item => item.title === 'Show notes (1)')!.action();
-    cxt('node[type="tag"]', 'tag:b');
-    menus.at(-1)!.find(item => item.title === 'Show notes (16)')!.action();
+  shown = false;
+  canvas.setVisible(false);
+  canvas.draw('settings');
+  canvas.draw('refresh');
+  cssHandler?.();
+  triggerMutation();
+  assert.equal(calls.updates.length, 1, 'hidden explorer defers draw');
+  assert.equal(calls.recolored, 0, 'hidden explorer defers theme refresh');
 
-    const noteSvgBefore = decodeURIComponent(String(fakeCy.getElementById('note:notes/alpha.md').data('img')));
-    const groupSvgBefore = decodeURIComponent(String(fakeCy.getElementById('group:b').data('img')));
-    assert.match(noteSvgBefore, /Modified/);
-    assert.match(groupSvgBefore, /16 notes/);
+  shown = true;
+  canvas.setVisible(true);
+  assert.equal(calls.updates.length, 2, 'visible explorer flushes queued draw once');
+  assert.equal(calls.recolored, 0, 'queued draw supersedes redundant theme refresh');
 
-    view.setLocale('ko');
-    canvas.refreshLocale();
+  cssHandler?.();
+  assert.equal(calls.recolored, 1);
 
-    const noteSvgAfter = decodeURIComponent(String(fakeCy.getElementById('note:notes/alpha.md').data('img')));
-    const groupSvgAfter = decodeURIComponent(String(fakeCy.getElementById('group:b').data('img')));
-    assert.match(noteSvgAfter, /notes · 노트/);
-    assert.match(noteSvgAfter, /수정됨/);
-    assert.match(noteSvgAfter, /2일 전/);
-    assert.match(groupSvgAfter, /노트 16개/);
-    assert.match(groupSvgAfter, /#b · 그룹/);
-    assert.match(groupSvgAfter, /최신 노트/);
-    assert.equal((root.all().find(el => el.classes.has('tag-ontology-status')) as unknown as { textContent: string }).textContent, '태그 2개 · 노트 1개 · 그룹 1개');
+  const recenter = root.all().find(el => el.classes.has('tag-ontology-recenter'))!;
+  assert.equal(recenter.hidden, true);
+  calls.canRecenter = true;
+  calls.callbacks!.onMoveChange?.();
+  assert.equal(recenter.hidden, false);
+  recenter.children[0]!.events.get('click')?.();
+  assert.deepEqual(calls.centered, ['root']);
 
-    cxt('node[type="tag"]', 'tag:a');
-    assert.deepEqual(JSON.parse(JSON.stringify(menus.at(-1)!.map(i => i.title))), ['하위 태그 펼치기 (1)', '연관 태그 펼치기 (1)', '캔버스에서 제거']);
-    cxt('node[type="note"]', 'note:notes/alpha.md');
-    assert.deepEqual(JSON.parse(JSON.stringify(menus.at(-1)!.map(i => i.title))), ['노트 열기', '캔버스에서 제거']);
-    cxt('node[type="group"]', 'group:b');
-    assert.deepEqual(JSON.parse(JSON.stringify(menus.at(-1)!.map(i => i.title))), ['최신 10개 꺼내기', '캔버스에서 제거']);
-  } finally {
-    view.setLocale('en');
-    canvas.onunload();
-  }
-});
-
-test('explorer defers hidden draw/recolor until visible and skips unchanged theme mutations', async () => {
-  class El {
-    children: El[] = []; classes = new Set<string>(); attrs: Record<string, string> = {}; hidden = false; text = '';
-    events = new Map<string, ((e?: unknown) => void)[]>();
-    doc = { body: {} };
-    createDiv(options: string | { cls?: string; text?: string } = '') {
-      const child = new El(), cls = typeof options === 'string' ? options : options.cls ?? '';
-      for (const c of cls.split(' ')) if (c) child.classes.add(c);
-      this.children.push(child); return child;
-    }
-    createEl(_tag: string, opts?: { cls?: string; text?: string }) { return this.createDiv(opts?.cls); }
-    setText(t: string) { this.text = t; }
-    setAttribute(k: string, v: string) { this.attrs[k] = v; }
-    setCssProps() {}
-    querySelectorAll() { return []; } querySelector() { return null; }
-    addClass(cls: string) { this.classes.add(cls); } removeClass(cls: string) { this.classes.delete(cls); }
-    toggleClass(cls: string, on: boolean) { if (on) this.classes.add(cls); else this.classes.delete(cls); }
-    empty() { this.children = []; } isShown() { return true; }
-    addEventListener(type: string, fn: (e?: unknown) => void) { const list = this.events.get(type) ?? []; list.push(fn); this.events.set(type, list); }
-  }
-  let styleCalls = 0;
-  let cssTrigger = () => {};
-  const fakeCy = {
-    width: () => 800,
-    on() {},
-    getElementById: () => ({ empty: () => true, nonempty: () => false, data: () => ({}), remove() {} }),
-    nodes: () => Object.assign([], { empty: () => true, nonempty: () => false, forEach() {} }),
-    edges: () => ({ filter: () => ({ remove() {} }), remove() {} }),
-    elements: () => ({ unselect() {}, remove() {} }),
-    style() { styleCalls++; }, resize() {}, destroy() {},
-  };
-  const { View } = await loadExplorer({ cytoscape: () => fakeCy });
-  const model = new Ontology({ a: { description: '', broader: [] } }, []);
-  const owner = {
-    model, settings: { ...settings.DEFAULT_SETTINGS },
-    native: { selectedTag: undefined, explorer: undefined, renderPanel() {}, link() {}, unlink() {} },
-    tagColor: () => '#123456',
-    app: {
-      workspace: { on: (_ev: string, fn: () => void) => { cssTrigger = fn; return () => {}; } },
-      vault: { on: () => () => {}, getAbstractFileByPath: () => null },
-    },
-  };
-  const view = new View(new El(), owner, {}) as InstanceType<typeof View> & { setVisible(v: boolean): void };
-  view.setVisible(true);
-  await view.open();
-  styleCalls = 0;
-
-  // Unchanged theme colors/font do not trigger cy.style() or SVG redraws.
-  cssTrigger();
-  assert.equal(styleCalls, 0, 'recolor skips redraw when CSS theme values are unchanged');
-
-  // Hidden draw('refresh') defers until setVisible(true).
-  view.setVisible(false);
-  view.draw('refresh');
-  assert.equal(styleCalls, 0, 'hidden explorer defers draw until visible');
-  view.setVisible(true);
-  assert.equal(styleCalls, 1, 'becoming visible flushes deferred draw');
-  view.onunload();
+  const before = counts();
+  canvas.refreshLocale();
+  assert.equal(calls.localeRefreshes, 1);
+  assert.equal(counts().legendCalls, before.legendCalls + 1);
+  assert.equal(counts().syncModesCalls, before.syncModesCalls + 1);
 });
