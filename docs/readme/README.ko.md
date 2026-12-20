@@ -8,7 +8,7 @@
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | **한국어** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
 
@@ -59,4 +59,4 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 
 - **이슈 & 제안:** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [기여 안내](../../CONTRIBUTING.md)
 - **후원:** Tag Ontology는 무료 오픈소스입니다. 도움이 되셨다면 [커피 한 잔](https://buymeacoffee.com/namhyunko)으로 응원해 주세요.
-- **라이선스:** [MIT License](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.
+- **라이선스:** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.

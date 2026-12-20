@@ -8,7 +8,7 @@
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | [한국어](README.ko.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
 
@@ -59,4 +59,4 @@ Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**—
 
 - **问题反馈与建议：** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [贡献指南](../../CONTRIBUTING.md)
 - **赞助支持：** Tag Ontology 完全免费且开源。如果它为你节省了时间，欢迎[请我喝杯咖啡](https://buymeacoffee.com/namhyunko)。
-- **开源许可：** [MIT License](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.
+- **开源许可：** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.
