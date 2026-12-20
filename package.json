@@ -1,6 +1,6 @@
 {
   "name": "obsidian-tag-ontology",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
     "typescript-eslint": "8.72.0"
   },
   "dependencies": {
-    "@tag-ontology/ui": "0.1.2",
-    "tag-ontology": "0.6.0"
+    "@tag-ontology/ui": "0.1.3",
+    "tag-ontology": "0.6.1"
   }
 }
