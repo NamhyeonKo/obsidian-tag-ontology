@@ -1,6 +1,6 @@
 import { Menu, Notice, Platform, setIcon, setTooltip } from 'obsidian';
 import {
-  DEFAULT_GRAPH_THEME,
+  readDefaultGraphTheme,
   type ContextMenuItem,
   type ContextMenuTrigger,
   type GraphHostAdapter,
@@ -8,7 +8,6 @@ import {
   type TooltipPlacement,
   type UiIconName,
 } from '@tag-ontology/ui/adapter';
-import { cssColorToHex } from 'tag-ontology/view';
 import type TagOntologyPlugin from './main.ts';
 import { TagSuggest } from './search.ts';
 
@@ -41,30 +40,7 @@ export function createObsidianGraphAdapter(owner: TagOntologyPlugin, container?:
       return () => { suggest.close(); };
     },
     readTheme(doc: Document): ResolvedTheme {
-      const win = doc.defaultView;
-      const el = container ?? doc.body;
-      if (!win || typeof win.getComputedStyle !== 'function') {
-        return { colors: { ...DEFAULT_GRAPH_THEME }, font: 'sans-serif' };
-      }
-      const style = win.getComputedStyle(el);
-      const read = (name: string, fallback: string) => cssColorToHex(style.getPropertyValue(name)) ?? fallback;
-      const note = read('--graph-node', DEFAULT_GRAPH_THEME.note);
-      return {
-        colors: {
-          note,
-          tag: read('--graph-node-tag', DEFAULT_GRAPH_THEME.tag),
-          attachment: read('--graph-node-attachment', note),
-          unresolved: read('--graph-node-unresolved', read('--text-faint', DEFAULT_GRAPH_THEME.unresolved!)),
-          line: read('--graph-line', DEFAULT_GRAPH_THEME.line),
-          text: read('--graph-text', DEFAULT_GRAPH_THEME.text),
-          background: read('--background-primary', DEFAULT_GRAPH_THEME.background),
-          accent: read('--interactive-accent', DEFAULT_GRAPH_THEME.accent),
-        },
-        font: style.fontFamily || (() => {
-          const raw = style.getPropertyValue('--font-interface').trim();
-          return raw && !raw.includes('var(') ? raw : 'sans-serif';
-        })(),
-      };
+      return readDefaultGraphTheme(doc, container);
     },
     openNote(path: string): void {
       owner.native.openNote(path);

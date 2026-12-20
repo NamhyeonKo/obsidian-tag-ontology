@@ -4,6 +4,18 @@ All notable changes to **Tag Ontology** for Obsidian are documented in this file
 
 ## Unreleased
 
+## 1.0.1 — 2026-12-20
+
+Built on `tag-ontology` `0.6.1` and `@tag-ontology/ui` `0.1.3`. Requires Obsidian `1.7.2+` (desktop & mobile).
+
+### Fixed
+
+- **Light & community theme backgrounds:** Resolved arbitrary CSS theme colors (`#fff`, `white`, `hsl(... calc(...))`, `oklch()`, `color-mix()`, `light-dark()`) via browser-computed fallback, guarded disconnected tab containers on startup, and added a `.theme-light` fallback palette so 2D, 3D, and Explorer views always match the active theme's exact background instead of falling back to dark (`#1e1e1e`).
+- **3D zoomed-out focus labels:** Restricted forced zoomed-out labels in 3D view to the active focused/hovered node, matching 2D behavior so distant neighbors obey the text fade threshold.
+- **2D focus draw order:** Reordered 2D rendering so unfocused (faded) nodes draw behind highlighted edges while focused/center nodes draw on top, matching Obsidian's native Graph view.
+
+[Full changelog](https://github.com/NamhyeonKo/obsidian-tag-ontology/compare/1.0.0...1.0.1)
+
 ## 1.0.0 — 2026-12-18
 
 **Tag Ontology 1.0.0** is the first stable release—bringing standalone interactive tag graphs and full **desktop + mobile (iOS & Android)** support to Obsidian while leaving your Markdown notes untouched. Built on `tag-ontology` `0.6.0` and `@tag-ontology/ui` `0.1.2`. Requires Obsidian `1.7.2+` (desktop & mobile).
