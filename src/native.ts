@@ -9,7 +9,7 @@ import type TagOntologyPlugin from './main.ts';
 import type { Settings } from './settings.ts';
 import { TagSuggest } from './search.ts';
 import { changedFields, deletionPreview, draftOf, emptyDraft, excluded, isKebabName, nameError, normalizeName, type Change, type Draft, type Ontology, type RawDictionary } from 'tag-ontology';
-import { TAKE_OUT, buildLayer, computeTagWeights, edgeKey, focusIdsForMode, getLocale, groupNonCanonical, groupRedundant, isDefaultTagSizing, mindmapPositions, relativeTime, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
+import { TAKE_OUT, buildLayer, computeTagWeights, edgeKey, focusIdsForMode, getLocale, groupNonCanonical, groupRedundant, isDefaultTagSizing, mindmapPositions, relativeTime, rewriteNoteTag, t, tPlural, translateTagNameError, treePositions, type EdgeKind, type NativeData, type NodeColor, type Resolved, type StringMessageKey } from 'tag-ontology/view';
 
 interface Texture { constructor: { from(canvas: HTMLCanvasElement): Texture }; destroy(): void }
 interface NativeLink {
@@ -73,7 +73,7 @@ type PanelView = { kind: 'roots' } | { kind: 'tag'; tag: string } | { kind: 'che
 // An open form over the panel. Edits go to the draft; base is the dictionary as it was when the form opened.
 // alias: text still in the alias input, not yet added with Enter. open: the field whose input its + opened.
 // query: text typed in an open parent, child or related input, so a redraw keeps it.
-type Mode = ({ kind: 'edit'; tag: string } | { kind: 'new' }) & { base: RawDictionary; draft: Draft; alias?: string; query?: string; open?: 'aliases' | ListKey };
+type Mode = ({ kind: 'edit'; tag: string } | { kind: 'new' }) & { base: RawDictionary; draft: Draft; alias?: string; query?: string; open?: 'aliases' | ListKey; updateNotes?: boolean };
 type ListKey = 'parents' | 'children' | 'related';
 const TOGGLES: [ToggleKey, string, StringMessageKey][] = [['showNotes', 'file-text', 'graph.toggle.notes'], ['showRelated', 'link', 'graph.toggle.related']];
 export const PANEL_VIEW = 'tag-ontology-panel';
@@ -1284,10 +1284,53 @@ export class NativeGraphs {
 
   private inventory(panel: HTMLElement, model: Ontology) {
     const found = this.owner.checkUsage();
-    panel.createEl('h3', { text: t('sidebar.notInDict', { count: model.unregistered.size }) });
-    panel.createEl('p', { text: t('sidebar.checkIntro') });
+    const section = (key: string, title: string): HTMLDetailsElement => {
+      const box = this.details(panel, key, title);
+      box.addClass('tag-ontology-check-section');
+      return box;
+    };
+    const addInlineAction = (details: HTMLDetailsElement, icon: string, label: string, run: () => void) => {
+      const summary = details.querySelector('summary');
+      if (!summary) return;
+      summary.addClass('tag-ontology-check-summary');
+      const btn = summary.createEl('button', { cls: 'clickable-icon tag-ontology-check-inline-btn', attr: { type: 'button', 'aria-label': label } });
+      setIcon(btn, icon);
+      setTooltip(btn, label, { placement: 'left' });
+      btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); run(); });
+    };
+
+    const summaryTagPill = (summary: HTMLElement, tagName: string, inDict: boolean) => {
+      const pill = summary.createEl('a', { text: '#' + tagName, cls: 'tag tag-ontology-check-pill', attr: { title: '#' + tagName } });
+      if (this.owner.settings.customColors) pill.setCssProps({ '--tag-ontology-tags': this.owner.tagColor(tagName) });
+      if (inDict) {
+        pill.setAttribute('href', '#');
+        pill.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.reveal(tagName); });
+      }
+      return pill;
+    };
+    const renderTagSummary = (details: HTMLDetailsElement, summaryText: string, tags: { name: string; inDict: boolean }[]) => {
+      const summary = details.querySelector('summary');
+      if (!summary) return;
+      summary.empty();
+      let rest = summaryText;
+      for (const item of tags) {
+        const token = '#' + item.name;
+        const idx = rest.indexOf(token);
+        if (idx === -1) continue;
+        if (idx > 0) summary.appendText(rest.slice(0, idx));
+        summaryTagPill(summary, item.name, item.inDict);
+        rest = rest.slice(idx + token.length);
+      }
+      if (rest) summary.appendText(rest);
+    };
+
+    const unregSection = section('check:unregistered', t('sidebar.notInDict', { count: model.unregistered.size }));
+    unregSection.createEl('p', { text: t('sidebar.checkIntro'), cls: 'tag-ontology-muted' });
     for (const [tag, paths] of model.unregistered) {
-      const details = this.details(panel, `unregistered:${tag}`, tPlural('sidebar.unregisteredSummary', paths.length, { tag }));
+      const summaryText = tPlural('sidebar.unregisteredSummary', paths.length, { tag });
+      const details = this.details(unregSection, `unregistered:${tag}`, summaryText);
+      renderTagSummary(details, summaryText, [{ name: tag, inDict: false }]);
+      addInlineAction(details, 'plus', t('sidebar.addToDict'), () => this.startNew(tag));
       const similar = found?.unregistered.find(item => item.tag === tag)?.similar;
       if (similar?.length) details.createEl('p', { text: t('sidebar.similar', { tags: similar.map(name => '#' + name).join(', ') }), cls: 'tag-ontology-muted' });
       this.noteLinks(details, paths);
@@ -1295,25 +1338,38 @@ export class NativeGraphs {
     if (found) {
       const aliases = groupNonCanonical(found.nonCanonical);
       if (aliases.length) {
-        const details = this.details(panel, 'aliases', t('sidebar.aliasHeading', { count: aliases.length }));
-        details.createEl('p', { text: t('sidebar.aliasIntro') });
+        const details = section('aliases', t('sidebar.aliasHeading', { count: aliases.length }));
+        details.createEl('p', { text: t('sidebar.aliasIntro'), cls: 'tag-ontology-muted' });
         for (const group of aliases) {
-          const nested = this.details(details, `alias:${group.tag}->${group.canonical}`, tPlural('sidebar.aliasGroupSummary', group.notes.length, { tag: group.tag, canonical: group.canonical }));
+          const summaryText = tPlural('sidebar.aliasGroupSummary', group.notes.length, { tag: group.tag, canonical: group.canonical });
+          const nested = this.details(details, `alias:${group.tag}->${group.canonical}`, summaryText);
+          renderTagSummary(nested, summaryText, [{ name: group.tag, inDict: false }, { name: group.canonical, inDict: true }]);
+          const label = tPlural('sidebar.replaceInNotes', group.notes.length, { canonical: group.canonical });
+          addInlineAction(nested, 'replace', label, () => {
+            new ChoiceModal(this.owner.app, label, [
+              tPlural('sidebar.replaceConfirm', group.notes.length, { tag: group.tag, canonical: group.canonical }),
+            ], [
+              { text: t('common.cancel'), action: () => {} },
+              { text: t('common.save'), cls: 'mod-cta', action: () => { void this.rewriteNotes(group.notes, group.tag, group.canonical).then(() => this.owner.reload()); } },
+            ]).open();
+          });
           this.noteLinks(nested, group.notes);
         }
       }
       const broader = groupRedundant(found.redundant);
       if (broader.length) {
-        const details = this.details(panel, 'broader', t('sidebar.broaderHeading', { count: broader.length }));
-        details.createEl('p', { text: t('sidebar.broaderIntro') });
+        const details = section('broader', t('sidebar.broaderHeading', { count: broader.length }));
+        details.createEl('p', { text: t('sidebar.broaderIntro'), cls: 'tag-ontology-muted' });
         for (const group of broader) {
-          const nested = this.details(details, `broader:${group.tag}`, tPlural('sidebar.broaderSummary', group.notes.length, { tag: group.tag }));
+          const summaryText = tPlural('sidebar.broaderSummary', group.notes.length, { tag: group.tag });
+          const nested = this.details(details, `broader:${group.tag}`, summaryText);
+          renderTagSummary(nested, summaryText, [{ name: group.tag, inDict: true }]);
           this.noteLinks(nested, group.notes);
         }
       }
     }
-    const unused = this.details(panel, 'unused', t('sidebar.unusedHeading', { count: model.unused.length }));
-    unused.createEl('p', { text: t('sidebar.unusedIntro') });
+    const unused = section('unused', t('sidebar.unusedHeading', { count: model.unused.length }));
+    unused.createEl('p', { text: t('sidebar.unusedIntro'), cls: 'tag-ontology-muted' });
     this.tagLinks(unused, model.unused);
   }
 
@@ -1383,11 +1439,30 @@ export class NativeGraphs {
     } finally { this.saving = false; this.syncForm(); }
   }
 
-  private startNew() {
+  private async rewriteNotes(paths: readonly string[], from: string, to: string): Promise<number> {
+    let updated = 0;
+    for (const path of paths) {
+      const file = this.owner.app.vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) continue;
+      let changed = false;
+      await this.owner.app.vault.process(file, text => {
+        const res = rewriteNoteTag(text, from, to);
+        changed = res.changed;
+        return res.text;
+      });
+      if (changed) updated++;
+    }
+    if (updated > 0) new Notice(tPlural('sidebar.renameNotesUpdated', updated, { from, to }));
+    return updated;
+  }
+
+  private startNew(initialName?: string) {
     const raw = this.owner.raw;
     if (!raw) return;
     const base = structuredClone(raw);
-    this.mode = { kind: 'new', base, draft: emptyDraft() };
+    const draft = emptyDraft();
+    if (initialName) draft.name = normalizeName(initialName);
+    this.mode = { kind: 'new', base, draft };
     this.drawForm();
   }
 
@@ -1410,6 +1485,16 @@ export class NativeGraphs {
     const name = form.createEl('input', { type: 'text', attr: { 'aria-label': nameLabel } });
     name.value = draft.name;
     const note = form.createDiv();
+    const notes = tag === undefined ? 0 : model.counts(tag).direct;
+    let updateRow: HTMLLabelElement | undefined;
+    if (tag !== undefined && notes > 0) {
+      updateRow = form.createEl('label', { cls: 'tag-ontology-check-row' });
+      const toggle = updateRow.createEl('input', { type: 'checkbox' });
+      toggle.checked = !!mode.updateNotes;
+      updateRow.createSpan({ text: tPlural('sidebar.renameUpdateNotes', notes, { tag }) });
+      toggle.addEventListener('change', () => { mode.updateNotes = toggle.checked; this.syncForm(); });
+      updateRow.hidden = true;
+    }
     name.addEventListener('input', () => { draft.name = normalizeName(name.value); this.syncForm(); });
     if (tag === undefined) {
       // Tags already used in notes come first, the most used at the top.
@@ -1474,15 +1559,16 @@ export class NativeGraphs {
     cancel.addEventListener('click', () => this.cancel());
     const save = footer.createEl('button', { text: t(tag === undefined ? 'common.add' : 'common.save'), cls: 'mod-cta' });
     save.addEventListener('click', () => { void this.save(); });
-    const notes = tag === undefined ? 0 : model.counts(tag).direct;
     this.syncForm = () => {
       // A new tag's empty name is not an error yet, only not ready.
       // An unchanged name is never an error, so a key written before these rules can still be edited.
       const error = tag === undefined ? draft.name ? this.nameProblem(draft.name, base) : undefined : draft.name === tag ? undefined : this.nameProblem(draft.name, base, tag);
       const changes = mode.kind === 'edit' ? changedFields(base, mode.tag, typed(mode)) : 0;
+      const renamedWithNotes = tag !== undefined && draft.name.toLowerCase() !== tag.toLowerCase() && notes > 0;
+      if (updateRow) updateRow.hidden = !renamedWithNotes || !!error;
       // Notes match dictionary tags ignoring case, so a case-only rename keeps them.
       const hint = tag === undefined ? t('sidebar.pickOrTypeHint')
-        : draft.name.toLowerCase() !== tag.toLowerCase() && notes ? tPlural('sidebar.renameKeepWarning', notes, { tag }) : '';
+        : renamedWithNotes && !mode.updateNotes ? tPlural('sidebar.renameKeepWarning', notes, { tag }) : '';
       note.toggleClass('tag-ontology-error', !!error); note.toggleClass('tag-ontology-hint', !error);
       note.setText(error ?? hint);
       status.setText(tPlural('sidebar.unsavedChanges', changes)); status.hidden = !changes;
@@ -1548,8 +1634,11 @@ export class NativeGraphs {
       // The dialog's Save reaches here without the form's checks.
       const error = mode.kind === 'edit' && name === mode.tag ? undefined : this.nameProblem(name, base, mode.kind === 'edit' ? mode.tag : undefined);
       if (error) { new Notice(error); return false; }
+      const renamePaths = mode.kind === 'edit' && mode.updateNotes && name.toLowerCase() !== tag.toLowerCase()
+        ? [...(this.owner.model?.notesFor(tag, false) ?? [])] : [];
       const change: Change = mode.kind === 'edit' ? { kind: 'edit', tag, draft } : { kind: 'add', draft };
       if (!await this.owner.saveChange(change, base)) return false;
+      if (renamePaths.length) await this.rewriteNotes(renamePaths, tag, name);
       if (name !== tag) {
         this.owner.settings.expanded = this.owner.settings.expanded.map(t => t === tag ? name : t);
         for (const session of this.sessions.values()) {
