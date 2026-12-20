@@ -133,9 +133,9 @@ After deploying:
 
 ## License Agreement
 
-Tag Ontology is open source software licensed under the [MIT License](LICENSE).
+Tag Ontology is open source software licensed under the [Apache License 2.0](LICENSE).
 
-By submitting a contribution (pull request, patch, code, or documentation), you agree that your contribution is provided under the terms of the project's MIT License without any additional terms or conditions.
+By submitting a contribution (pull request, patch, code, or documentation), you agree that your contribution is provided under the terms of the project's Apache License 2.0 without any additional terms or conditions.
 
 ---
 

@@ -8,7 +8,7 @@
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
 [![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
 [![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | [한국어](README.ko.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | **Deutsch** | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
 
@@ -59,4 +59,4 @@ Dieses Plugin ist der **Obsidian-Client** im Tag-Ontology-Ökosystem und bietet 
 
 - **Fehler & Ideen:** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [Mitwirken](../../CONTRIBUTING.md)
 - **Unterstützung:** Tag Ontology ist kostenlos und Open Source. Wenn es dir Zeit spart, kannst du mir gerne [einen Kaffee ausgeben](https://buymeacoffee.com/namhyunko).
-- **Lizenz:** [MIT License](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.
+- **Lizenz:** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.

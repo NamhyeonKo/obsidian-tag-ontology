@@ -4,6 +4,25 @@ All notable changes to **Tag Ontology** for Obsidian are documented in this file
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-20
+
+Adds opt-in note tag rewriting on rename, polished Dictionary check quick actions, 3D drag focus parity, and switches the license to Apache-2.0. Built on `tag-ontology` `0.7.0` and `@tag-ontology/ui` `0.1.4`. Requires Obsidian `1.7.2+` (desktop & mobile).
+
+### Added
+
+- **Opt-in note tag rewriting on rename:** When renaming a tag used by notes in the dictionary sidebar, an opt-in checkbox (off by default) lets you also update matching YAML frontmatter `tags` and body inline `#tag` tokens across linked notes via `app.vault.process()`, preserving comments, code blocks, math, links, HTML, BOM, and line endings.
+- **Dictionary check quick actions & tag pills:** Separated the four check sections with clear collapsible headers, rendered tag names as styled `.tag` pills, added an inline `+` button to add unregistered tags directly to the dictionary, and added a confirmed inline replace action for alias spellings.
+
+### Changed & Performance
+
+- **License:** Switched **Tag Ontology** for Obsidian from MIT to **Apache-2.0** with a `NOTICE` file.
+
+### Fixed
+
+- **3D drag focus preservation:** Dragging a node in 3D graph now keeps its focus highlight and dimmed background locked until release, matching 2D graph behavior.
+
+[Full changelog](https://github.com/NamhyeonKo/obsidian-tag-ontology/compare/1.0.1...1.1.0)
+
 ## 1.0.1 — 2026-12-20
 
 Built on `tag-ontology` `0.6.1` and `@tag-ontology/ui` `0.1.3`. Requires Obsidian `1.7.2+` (desktop & mobile).
