@@ -69,7 +69,7 @@ Settings are organized into six sections: **General**, **Dictionary**, **Colors*
 
 ## Dictionary File Format
 
-Tag Ontology writes only to the dictionary JSON file (never to your Markdown notes). For the complete JSON schema, validation rules, and CLI contract, see the single source of truth in [`tag-ontology/docs/cli.md`](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md).
+Tag Ontology writes only to the dictionary JSON file (never to your Markdown notes). For the complete JSON schema, validation rules, and CLI contract, see the single source of truth in [`tag-ontology/docs/cli.md`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md).
 
 > **Obsidian Sync note:** Obsidian Sync does not sync dot-folders other than `.obsidian`. If you use Obsidian Sync, keep your dictionary at a visible path such as `tow/tag-dictionary.json`.
 
