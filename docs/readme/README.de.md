@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
+  <img src="https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
 </p>
 
 # Tag Ontology
 
-[![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
-[![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest)
+[![Build](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | [한국어](README.ko.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | **Deutsch** | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
@@ -16,7 +16,7 @@
 
 ## Warum Tag Ontology?
 
-Anstatt Notizen zu zerlegen oder umzuschreiben, indexiert Tag Ontology nur die **Karte** — Konzept-Tags, Aliase, Beschreibungen und ihre `broader`- / `related`-Hierarchie — in einem einfachen JSON-Wörterbuch (`tow/tag-dictionary.json`), während deine Markdown-Dateien völlig unangetastet bleiben. Wie beim Stichwortverzeichnis eines Fachbuchs nutzt **du** diese Karte, um deinen Vault visuell zu ordnen und zu erkunden, und **KI-Agenten** navigieren deterministisch über exakt dasselbe Wörterbuch. Lies die vollständige [Philosophie](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) (Englisch).
+Anstatt Notizen zu zerlegen oder umzuschreiben, indexiert Tag Ontology nur die **Karte** — Konzept-Tags, Aliase, Beschreibungen und ihre `broader`- / `related`-Hierarchie — in einem einfachen JSON-Wörterbuch (`tow/tag-dictionary.json`), während deine Markdown-Dateien völlig unangetastet bleiben. Wie beim Stichwortverzeichnis eines Fachbuchs nutzt **du** diese Karte, um deinen Vault visuell zu ordnen und zu erkunden, und **KI-Agenten** navigieren deterministisch über exakt dasselbe Wörterbuch. Lies die vollständige [Philosophie](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) (Englisch).
 
 ## Rolle im Ökosystem
 
@@ -24,12 +24,12 @@ Dieses Plugin ist der **Obsidian-Client** im Tag-Ontology-Ökosystem und bietet 
 
 | Repository | Rolle |
 | --- | --- |
-| [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) | Gemeinsame Kernbibliothek, CLI und `@tag-ontology/ui`-Browser-Graph-Engine |
-| **[`obsidian-tag-ontology`](https://github.com/NamhyeonKo/obsidian-tag-ontology)** *(dieses Repo)* | **Obsidian-Plugin (Desktop & Mobil) für Tag-Verwaltung und interaktive Graphen** |
-| [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS-Code- / Open-VSX-Erweiterung für Projektdokumentation und verknüpfte Obsidian-Vaults |
-| [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | TOW-Agenten-Skills für Claude Code, Codex und Google Antigravity |
+| [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) | Gemeinsame Kernbibliothek, CLI und `@tag-ontology/ui`-Browser-Graph-Engine |
+| **[`obsidian-tag-ontology`](https://github.com/tag-ontology/obsidian-tag-ontology)** *(dieses Repo)* | **Obsidian-Plugin (Desktop & Mobil) für Tag-Verwaltung und interaktive Graphen** |
+| [`vscode-tag-ontology`](https://github.com/tag-ontology/vscode-tag-ontology) | VS-Code- / Open-VSX-Erweiterung für Projektdokumentation und verknüpfte Obsidian-Vaults |
+| [`tag-ontology-wiki`](https://github.com/tag-ontology/tag-ontology-wiki) | TOW-Agenten-Skills für Claude Code, Codex und Google Antigravity |
 
-![Tag Ontology Demo](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
+![Tag Ontology Demo](https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## Kernfunktionen
 
@@ -52,11 +52,11 @@ Dieses Plugin ist der **Obsidian-Client** im Tag-Ontology-Ökosystem und bietet 
 | [Nutzungs- & Funktionshandbuch (Englisch)](../usage.md) | Seitenleisten-Bearbeitung, alle 6 Graph-Modi, gemeinsames Einstellungs-Panel, Befehle, Plugin-Optionen & Wörterbuch |
 | [Installation & Updates (Englisch)](../installation.md) | Community-Plugins, BRAT-Beta-Versionen, manuelle Installation und Fehlerbehebung |
 | [Entwicklerhandbuch (Englisch)](../development.md) | Build, Tests, lokales Vault-Deployment, Mobile-Emulation und Architektur |
-| [Philosophie (Englisch)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | Grundprinzip „Die Karte indexieren, nicht den Text“ |
-| [CLI- & Wörterbuch-Spezifikation (Englisch)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | Vollständiges JSON-Schema, Validierungsregeln und `tag-ontology`-CLI-Referenz |
+| [Philosophie (Englisch)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Grundprinzip „Die Karte indexieren, nicht den Text“ |
+| [CLI- & Wörterbuch-Spezifikation (Englisch)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Vollständiges JSON-Schema, Validierungsregeln und `tag-ontology`-CLI-Referenz |
 
 ## Support & Lizenz
 
-- **Fehler & Ideen:** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [Mitwirken](../../CONTRIBUTING.md)
+- **Fehler & Ideen:** [GitHub Issues](https://github.com/tag-ontology/obsidian-tag-ontology/issues) · [Mitwirken](../../CONTRIBUTING.md)
 - **Unterstützung:** Tag Ontology ist kostenlos und Open Source. Wenn es dir Zeit spart, kannst du mir gerne [einen Kaffee ausgeben](https://buymeacoffee.com/namhyunko).
 - **Lizenz:** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.

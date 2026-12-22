@@ -45,4 +45,4 @@ Tag Ontology는 사전 JSON 파일에만 기록하며 Markdown 노트는 절대 
 2. `.tow/tag-dictionary.json`
 3. `Tag-Dictionary.json` *(레거시 호환용)*
 
-전체 JSON 스키마, 검증 규칙 및 CLI 규격은 [`tag-ontology/docs/cli.md`](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)를 참고하세요. 12개 태그로 구성된 동작 예제는 [`examples/sample-vault/tow/tag-dictionary.json`](../../examples/sample-vault/tow/tag-dictionary.json)에 있습니다.
+전체 JSON 스키마, 검증 규칙 및 CLI 규격은 [`tag-ontology/docs/cli.md`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md)를 참고하세요. 12개 태그로 구성된 동작 예제는 [`examples/sample-vault/tow/tag-dictionary.json`](../../examples/sample-vault/tow/tag-dictionary.json)에 있습니다.

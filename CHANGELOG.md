@@ -21,7 +21,7 @@ Adds opt-in note tag rewriting on rename, polished Dictionary check quick action
 
 - **3D drag focus preservation:** Dragging a node in 3D graph now keeps its focus highlight and dimmed background locked until release, matching 2D graph behavior.
 
-[Full changelog](https://github.com/NamhyeonKo/obsidian-tag-ontology/compare/1.0.1...1.1.0)
+[Full changelog](https://github.com/tag-ontology/obsidian-tag-ontology/compare/1.0.1...1.1.0)
 
 ## 1.0.1 — 2026-12-20
 
@@ -33,7 +33,7 @@ Built on `tag-ontology` `0.6.1` and `@tag-ontology/ui` `0.1.3`. Requires Obsidia
 - **3D zoomed-out focus labels:** Restricted forced zoomed-out labels in 3D view to the active focused/hovered node, matching 2D behavior so distant neighbors obey the text fade threshold.
 - **2D focus draw order:** Reordered 2D rendering so unfocused (faded) nodes draw behind highlighted edges while focused/center nodes draw on top, matching Obsidian's native Graph view.
 
-[Full changelog](https://github.com/NamhyeonKo/obsidian-tag-ontology/compare/1.0.0...1.0.1)
+[Full changelog](https://github.com/tag-ontology/obsidian-tag-ontology/compare/1.0.0...1.0.1)
 
 ## 1.0.0 — 2026-12-18
 
@@ -45,7 +45,7 @@ Built on `tag-ontology` `0.6.1` and `@tag-ontology/ui` `0.1.3`. Requires Obsidia
 - **Visual dictionary sidebar & check:** Create, edit, rename, and delete tags with multiple parents (`broader`), related links, aliases, facets, and roll-up note counts—saved to plain JSON (`tow/tag-dictionary.json`) with external-edit conflict detection and **Dictionary check** diagnostics.
 - **Depth colors, focus & flexible sizing:** Color tags by hierarchy depth with customizable palettes and saved snapshots, highlight neighbors/descendants/notes across 6 unified **Focus modes**, and tune sizing and physics from a shared 3-section gear panel (**Filters**, **Display**, **Forces**).
 - **11 languages & local-first privacy:** Live-localized UI across 11 languages, zero telemetry or network calls, and your Markdown notes are never modified.
-- **Shared ecosystem core:** Powered by the exact same `tag-ontology` rules and `@tag-ontology/ui` graph engine used in [Tag Ontology for VS Code](https://github.com/NamhyeonKo/vscode-tag-ontology), the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) CLI, and [TOW](https://github.com/NamhyeonKo/tag-ontology-wiki) AI agent skills.
+- **Shared ecosystem core:** Powered by the exact same `tag-ontology` rules and `@tag-ontology/ui` graph engine used in [Tag Ontology for VS Code](https://github.com/tag-ontology/vscode-tag-ontology), the [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) CLI, and [TOW](https://github.com/tag-ontology/tag-ontology-wiki) AI agent skills.
 
 ### Breaking Changes & Migration
 
@@ -64,4 +64,4 @@ Built on `tag-ontology` `0.6.1` and `@tag-ontology/ui` `0.1.3`. Requires Obsidia
 - **Rendering & mobile GPU hardening:** Batched 2D frame rendering with reused buckets, skipped shadow hit-canvas repaints during active panning/dragging, restricted zoomed-out focus labels to the active node, added viewport culling for large mind maps, and capped 3D WebGL `pixelRatio` at `2`.
 - **Documentation & branding:** Refreshed brand icon, aligned all 11-language READMEs with the ecosystem philosophy, split detailed guides into `docs/usage.md` and `docs/development.md`, and added a new `1.0.0` demo.
 
-[Full changelog](https://github.com/NamhyeonKo/obsidian-tag-ontology/compare/0.14.10...1.0.0)
+[Full changelog](https://github.com/tag-ontology/obsidian-tag-ontology/compare/0.14.10...1.0.0)

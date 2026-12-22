@@ -17,7 +17,7 @@ npm run deploy -- "/path/to/vault" # Copy main.js, manifest.json, styles.css int
 
 ## 미배포 코어 또는 UI 변경 사항 테스트
 
-모든 그래프 렌더러와 뷰 모델은 [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) 모노레포(`tag-ontology` + `@tag-ontology/ui`)에 있습니다. npm 배포 전에 로컬 변경 사항을 미리 테스트하려면:
+모든 그래프 렌더러와 뷰 모델은 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) 모노레포(`tag-ontology` + `@tag-ontology/ui`)에 있습니다. npm 배포 전에 로컬 변경 사항을 미리 테스트하려면:
 
 ```sh
 # 1. Build the monorepo first

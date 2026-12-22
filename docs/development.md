@@ -17,7 +17,7 @@ npm run deploy -- "/path/to/vault" # Copy main.js, manifest.json, styles.css int
 
 ## Testing Unreleased Core or UI Changes
 
-All graph renderers and view models live in the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) monorepo (`tag-ontology` + `@tag-ontology/ui`). To preview local changes before an npm release:
+All graph renderers and view models live in the [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) monorepo (`tag-ontology` + `@tag-ontology/ui`). To preview local changes before an npm release:
 
 ```sh
 # 1. Build the monorepo first

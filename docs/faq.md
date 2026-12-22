@@ -23,4 +23,4 @@ No. Tag Ontology is 100% offline, makes zero network calls, and collects zero te
 
 ## Can I share the same dictionary with VS Code and AI agents (TOW)?
 
-Yes. [Tag Ontology for VS Code](https://github.com/NamhyeonKo/vscode-tag-ontology), the [`tag-ontology` CLI](https://github.com/NamhyeonKo/tag-ontology), and [TOW](https://github.com/NamhyeonKo/tag-ontology-wiki) all read the exact same `tow/tag-dictionary.json` using the shared `tag-ontology` core.
+Yes. [Tag Ontology for VS Code](https://github.com/tag-ontology/vscode-tag-ontology), the [`tag-ontology` CLI](https://github.com/tag-ontology/tag-ontology), and [TOW](https://github.com/tag-ontology/tag-ontology-wiki) all read the exact same `tow/tag-dictionary.json` using the shared `tag-ontology` core.

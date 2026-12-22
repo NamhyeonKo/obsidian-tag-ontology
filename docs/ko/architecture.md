@@ -1,6 +1,6 @@
 # 아키텍처
 
-**Tag Ontology for Obsidian**은 공유 [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) 코어와 [`@tag-ontology/ui`](https://github.com/NamhyeonKo/tag-ontology) 브라우저 그래프 엔진 위에 올려진 얇은 Obsidian 호스트입니다. 플러그인 코드는 Obsidian 커뮤니티 리뷰 규칙(`eslint-plugin-obsidianmd`)을 준수하도록 유지합니다.
+**Tag Ontology for Obsidian**은 공유 [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) 코어와 [`@tag-ontology/ui`](https://github.com/tag-ontology/tag-ontology) 브라우저 그래프 엔진 위에 올려진 얇은 Obsidian 호스트입니다. 플러그인 코드는 Obsidian 커뮤니티 리뷰 규칙(`eslint-plugin-obsidianmd`)을 준수하도록 유지합니다.
 
 ## 컴포넌트 및 데이터 흐름
 

@@ -54,7 +54,7 @@ Use [BRAT](https://github.com/TfTHacker/obsidian42-brat) to receive prerelease u
    ```
 4. Enter the GitHub repository path:
    ```text
-   NamhyeonKo/obsidian-tag-ontology
+   tag-ontology/obsidian-tag-ontology
    ```
 5. Click **Add Plugin**. BRAT will download the files and enable the plugin.
 
@@ -73,7 +73,7 @@ To check for and install updates to beta plugins:
 Use this method if your machine cannot access GitHub directly or you want to freeze a specific version.
 
 ### Installation
-1. Go to the [GitHub Releases](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest) page.
+1. Go to the [GitHub Releases](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest) page.
 2. Download three files from the latest release assets:
    - `main.js`
    - `manifest.json`
@@ -87,7 +87,7 @@ Use this method if your machine cannot access GitHub directly or you want to fre
 5. In Obsidian, go to **Settings → Community plugins**, click the **Reload plugins** button, and toggle **Tag Ontology** on.
 
 ### Updating
-1. Download the new release files (`main.js`, `manifest.json`, `styles.css`) from [Releases](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases).
+1. Download the new release files (`main.js`, `manifest.json`, `styles.css`) from [Releases](https://github.com/tag-ontology/obsidian-tag-ontology/releases).
 2. Overwrite the existing files inside `<Your-Vault-Path>/.obsidian/plugins/tag-ontology/`.
 3. Open the Command Palette in Obsidian and run:
    ```text
@@ -103,7 +103,7 @@ To build the plugin from source and deploy directly to your test vault:
 
 ```sh
 # 1. Clone repository
-git clone https://github.com/NamhyeonKo/obsidian-tag-ontology.git
+git clone https://github.com/tag-ontology/obsidian-tag-ontology.git
 cd obsidian-tag-ontology
 
 # 2. Install dependencies (Node.js 22.18+ required)

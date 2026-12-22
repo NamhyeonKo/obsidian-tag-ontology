@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
+  <img src="https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
 </p>
 
 # Tag Ontology
 
-[![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
-[![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest)
+[![Build](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | [한국어](README.ko.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
@@ -16,7 +16,7 @@
 
 ## 为什么选择 Tag Ontology？
 
-Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**——概念标签、别名、描述以及 `broader` / `related` 层级关系——索引到一个纯 JSON 字典（`tow/tag-dictionary.json`）中，同时完全保留原始 Markdown 文件不动。就像书本后的索引目录一样，**你**可以用这张地图直观地整理和探索仓库，**AI 智能体**也能以确定性的方式沿同一份字典进行检索。阅读完整[设计哲学](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md)（英文）。
+Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**——概念标签、别名、描述以及 `broader` / `related` 层级关系——索引到一个纯 JSON 字典（`tow/tag-dictionary.json`）中，同时完全保留原始 Markdown 文件不动。就像书本后的索引目录一样，**你**可以用这张地图直观地整理和探索仓库，**AI 智能体**也能以确定性的方式沿同一份字典进行检索。阅读完整[设计哲学](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)（英文）。
 
 ## 在生态系统中的定位
 
@@ -24,12 +24,12 @@ Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**—
 
 | 仓库 | 定位 |
 | --- | --- |
-| [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) | 共享核心库、CLI 与 `@tag-ontology/ui` 浏览器图谱引擎 |
-| **[`obsidian-tag-ontology`](https://github.com/NamhyeonKo/obsidian-tag-ontology)** *（本仓库）* | **Obsidian 插件（桌面端与移动端）— 仓库标签管理与交互式图谱** |
-| [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX 扩展 — 支持项目文档与关联的 Obsidian 仓库 |
-| [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | 面向 Claude Code、Codex 与 Google Antigravity 的 TOW 智能体技能 |
+| [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) | 共享核心库、CLI 与 `@tag-ontology/ui` 浏览器图谱引擎 |
+| **[`obsidian-tag-ontology`](https://github.com/tag-ontology/obsidian-tag-ontology)** *（本仓库）* | **Obsidian 插件（桌面端与移动端）— 仓库标签管理与交互式图谱** |
+| [`vscode-tag-ontology`](https://github.com/tag-ontology/vscode-tag-ontology) | VS Code / Open VSX 扩展 — 支持项目文档与关联的 Obsidian 仓库 |
+| [`tag-ontology-wiki`](https://github.com/tag-ontology/tag-ontology-wiki) | 面向 Claude Code、Codex 与 Google Antigravity 的 TOW 智能体技能 |
 
-![Tag Ontology 演示](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
+![Tag Ontology 演示](https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## 核心功能
 
@@ -52,11 +52,11 @@ Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**—
 | [使用与功能指南（英文）](../usage.md) | 侧边栏编辑、全部 6 种图谱模式、统一设置面板、命令、插件设置与字典概览 |
 | [安装与更新指南（英文）](../installation.md) | 社区插件市场、BRAT 测试版、手动安装与常见问题排查 |
 | [开发指南（英文）](../development.md) | 本地构建、测试、仓库部署、移动端模拟与架构说明 |
-| [设计哲学（英文）](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | “只索引地图，不切分正文”的核心理念 |
-| [CLI 与字典规范（英文）](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | 完整 JSON Schema、校验规则与 `tag-ontology` CLI 参考 |
+| [设计哲学（英文）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | “只索引地图，不切分正文”的核心理念 |
+| [CLI 与字典规范（英文）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | 完整 JSON Schema、校验规则与 `tag-ontology` CLI 参考 |
 
 ## 支持与许可
 
-- **问题反馈与建议：** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [贡献指南](../../CONTRIBUTING.md)
+- **问题反馈与建议：** [GitHub Issues](https://github.com/tag-ontology/obsidian-tag-ontology/issues) · [贡献指南](../../CONTRIBUTING.md)
 - **赞助支持：** Tag Ontology 完全免费且开源。如果它为你节省了时间，欢迎[请我喝杯咖啡](https://buymeacoffee.com/namhyunko)。
 - **开源许可：** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.

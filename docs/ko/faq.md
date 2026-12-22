@@ -23,4 +23,4 @@ Obsidian Sync는 `.obsidian` 이외의 점(.) 폴더를 동기화하지 않기 �
 
 ## 같은 사전을 VS Code 및 AI 에이전트(TOW)와 함께 사용할 수 있나요?
 
-네. [Tag Ontology for VS Code](https://github.com/NamhyeonKo/vscode-tag-ontology), [`tag-ontology` CLI](https://github.com/NamhyeonKo/tag-ontology), 그리고 [TOW](https://github.com/NamhyeonKo/tag-ontology-wiki) 모두 공유 `tag-ontology` 코어를 통해 완전히 동일한 `tow/tag-dictionary.json` 파일을 읽습니다.
+네. [Tag Ontology for VS Code](https://github.com/tag-ontology/vscode-tag-ontology), [`tag-ontology` CLI](https://github.com/tag-ontology/tag-ontology), 그리고 [TOW](https://github.com/tag-ontology/tag-ontology-wiki) 모두 공유 `tag-ontology` 코어를 통해 완전히 동일한 `tow/tag-dictionary.json` 파일을 읽습니다.

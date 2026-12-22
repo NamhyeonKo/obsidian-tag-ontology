@@ -45,4 +45,4 @@ Tag Ontology writes only to the dictionary JSON file and never edits Markdown no
 2. `.tow/tag-dictionary.json`
 3. `Tag-Dictionary.json` *(legacy compatibility)*
 
-For the complete JSON schema, validation rules, and CLI contract, see [`tag-ontology/docs/cli.md`](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md). A working 12-tag sample lives in [`examples/sample-vault/tow/tag-dictionary.json`](../examples/sample-vault/tow/tag-dictionary.json).
+For the complete JSON schema, validation rules, and CLI contract, see [`tag-ontology/docs/cli.md`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md). A working 12-tag sample lives in [`examples/sample-vault/tow/tag-dictionary.json`](../examples/sample-vault/tow/tag-dictionary.json).
