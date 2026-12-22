@@ -49,9 +49,13 @@ This plugin is the **Obsidian client** for the Tag Ontology ecosystem—giving y
 
 | Guide | Contents |
 | --- | --- |
-| [Usage & Features Guide](docs/usage.md) | Sidebar editing, all 6 graph modes, shared settings panel, commands, plugin settings, and dictionary overview |
-| [Installation & Updating](docs/installation.md) | Community plugins, BRAT beta releases, manual install, and troubleshooting |
-| [Development Guide](docs/development.md) | Building, testing, local vault deploy, mobile emulation, and architecture |
+| [Installation & Updating](docs/installation.md) | Community plugins, BRAT beta releases, manual install, and verification |
+| [Usage & Features Guide](docs/usage.md) | Sidebar editing, all 6 graph modes, mobile gestures, and interactive walkthroughs |
+| [Reference](docs/reference.md) | Commands, plugin settings, shared graph controls, and dictionary discovery rules |
+| [Troubleshooting](docs/troubleshooting.md) | Obsidian Sync paths, core graph mode, conflicts, and mobile/WebGL fixes |
+| [FAQ](docs/faq.md) | Note preservation, mobile support, offline privacy, and ecosystem sharing |
+| [Architecture](docs/architecture.md) | Vault metadata flow, `@tag-ontology/ui` host adapter, and lifecycle guards |
+| [Development Guide](docs/development.md) | Building, testing, local vault deploy, and mobile emulation |
 | [Philosophy](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | Core "Index the map, not the text" philosophy |
 | [CLI & Dictionary Contract](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | Complete JSON schema, validation rules, and `tag-ontology` CLI reference |
 
