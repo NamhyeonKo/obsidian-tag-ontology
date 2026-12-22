@@ -52,7 +52,7 @@ Tag Ontology 不对笔记进行分块或重写，而是仅将**知识地图**—
 | [使用与功能指南（英文）](../usage.md) | 侧边栏编辑、全部 6 种图谱模式、统一设置面板、命令、插件设置与字典概览 |
 | [安装与更新指南（英文）](../installation.md) | 社区插件市场、BRAT 测试版、手动安装与常见问题排查 |
 | [开发指南（英文）](../development.md) | 本地构建、测试、仓库部署、移动端模拟与架构说明 |
-| [设计哲学（英文）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | “只索引地图，不切分正文”的核心理念 |
+| [设计哲学（英文）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | 核心理念：“人与 AI 用同一份索引，找到该读的书，而不是答案的碎片” |
 | [CLI 与字典规范（英文）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | 完整 JSON Schema、校验规则与 `tag-ontology` CLI 参考 |
 
 ## 支持与许可

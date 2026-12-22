@@ -16,7 +16,7 @@
 
 ## 왜 Tag Ontology인가요?
 
-Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, **지도(개념 태그, 별칭, 설명, 상위·하위·연관 계층)**만 일반 JSON 사전(`tow/tag-dictionary.json`)에 색인합니다. 책 뒤의 찾아보기(색인)처럼 **사람**은 이 지도로 볼트를 시각적으로 정리·탐색하고, **AI 에이전트**는 같은 사전 위에서 결정론적으로 문서를 찾아갑니다. 전체 [철학 문서](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)도 확인해 보세요.
+**사람과 AI가 같은 색인으로, 답 조각이 아니라 읽을 책을 찾습니다.** Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, **지도(개념 태그, 별칭, 설명, 상위·하위·연관 계층)**만 일반 JSON 사전(`tow/tag-dictionary.json`)에 색인합니다. 책 뒤의 찾아보기(색인)처럼 **사람**은 이 지도로 볼트를 시각적으로 정리·탐색하고, **AI 에이전트**는 같은 사전 위에서 결정론적으로 문서를 찾아갑니다. 전체 [철학 문서](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)도 확인해 보세요.
 
 ## 생태계에서의 역할
 
@@ -56,7 +56,7 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 | [자주 묻는 질문](../ko/faq.md) | 원문 무수정, 모바일 지원, 오프라인 프라이버시, 생태계 연동 |
 | [아키텍처](../ko/architecture.md) | 볼트 메타데이터 흐름, `@tag-ontology/ui` 어댑터, 수명 주기 구조 |
 | [개발 가이드](../ko/development.md) | 로컬 빌드·테스트·볼트 배포, 모바일 에뮬레이션 |
-| [생태계 철학 (영문)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | "본문이 아니라 지도만 색인한다" 핵심 철학 |
+| [생태계 철학 (영문)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | 핵심 철학: "사람과 AI가 같은 색인으로, 답 조각이 아니라 읽을 책을 찾습니다" |
 | [CLI 및 사전 규격 (영문)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | 전체 JSON 스키마, 검증 규칙, `tag-ontology` CLI 레퍼런스 |
 
 ## 지원 및 라이선스
