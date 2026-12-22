@@ -49,13 +49,13 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 
 | 가이드 | 내용 |
 | --- | --- |
-| [설치 및 업데이트 가이드 (영문)](../installation.md) | 커뮤니티 플러그인, BRAT 베타, 수동 설치, 설치 확인 |
-| [사용법 및 기능 가이드 (영문)](../usage.md) | 사이드바 편집, 6개 그래프 모드, 모바일 제스처 및 실전 활용 |
-| [레퍼런스 (영문)](../reference.md) | 명령어, 플러그인 설정, 공용 그래프 설정 패널, 사전 탐색 규칙 |
-| [문제 해결 (영문)](../troubleshooting.md) | Obsidian Sync 경로, 기본 그래프 연동, 충돌 및 모바일/WebGL 해결 |
-| [자주 묻는 질문 (영문)](../faq.md) | 원문 무수정, 모바일 지원, 오프라인 프라이버시, 생태계 연동 |
-| [아키텍처 (영문)](../architecture.md) | 볼트 메타데이터 흐름, `@tag-ontology/ui` 어댑터, 수명 주기 구조 |
-| [개발 가이드 (영문)](../development.md) | 로컬 빌드·테스트·볼트 배포, 모바일 에뮬레이션 |
+| [설치 및 업데이트 가이드](../ko/installation.md) | 커뮤니티 플러그인, BRAT 베타, 수동 설치, 설치 확인 |
+| [사용법 및 기능 가이드](../ko/usage.md) | 사이드바 편집, 6개 그래프 모드, 모바일 제스처 및 실전 활용 |
+| [레퍼런스](../ko/reference.md) | 명령어, 플러그인 설정, 공용 그래프 설정 패널, 사전 탐색 규칙 |
+| [문제 해결](../ko/troubleshooting.md) | Obsidian Sync 경로, 기본 그래프 연동, 충돌 및 모바일/WebGL 해결 |
+| [자주 묻는 질문](../ko/faq.md) | 원문 무수정, 모바일 지원, 오프라인 프라이버시, 생태계 연동 |
+| [아키텍처](../ko/architecture.md) | 볼트 메타데이터 흐름, `@tag-ontology/ui` 어댑터, 수명 주기 구조 |
+| [개발 가이드](../ko/development.md) | 로컬 빌드·테스트·볼트 배포, 모바일 에뮬레이션 |
 | [생태계 철학 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | "본문이 아니라 지도만 색인한다" 핵심 철학 |
 | [CLI 및 사전 규격 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | 전체 JSON 스키마, 검증 규칙, `tag-ontology` CLI 레퍼런스 |
 
