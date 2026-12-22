@@ -52,7 +52,7 @@ Este complemento es el **cliente de Obsidian** para el ecosistema Tag Ontology: 
 | [Guía de uso y funciones (en inglés)](../usage.md) | Edición en la barra lateral, los 6 modos de grafo, panel de ajustes compartido, comandos, opciones y diccionario |
 | [Instalación y actualización (en inglés)](../installation.md) | Complementos de la comunidad, versiones beta con BRAT, instalación manual y solución de problemas |
 | [Guía de desarrollo (en inglés)](../development.md) | Compilación, pruebas, despliegue en bóveda local, emulación móvil y arquitectura |
-| [Filosofía (en inglés)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Principio central: «Indexa el mapa, no el texto» |
+| [Filosofía (en inglés)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Principio central: «Un mismo índice para que personas e IA encuentren el libro adecuado, no un fragmento» |
 | [Contrato de CLI y diccionario (en inglés)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Esquema JSON completo, reglas de validación y referencia de la CLI `tag-ontology` |
 
 ## Soporte y licencia

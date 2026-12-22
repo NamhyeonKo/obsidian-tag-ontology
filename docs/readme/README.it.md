@@ -52,7 +52,7 @@ Questo plugin è il **client Obsidian** dell’ecosistema Tag Ontology e offre m
 | [Guida all’uso e funzionalità (in inglese)](../usage.md) | Modifica dalla barra laterale, tutte e 6 le modalità grafo, pannello impostazioni condiviso, comandi, opzioni e dizionario |
 | [Installazione e aggiornamento (in inglese)](../installation.md) | Plugin della community, versioni beta BRAT, installazione manuale e risoluzione problemi |
 | [Guida allo sviluppo (in inglese)](../development.md) | Compilazione, test, deploy su vault locale, emulazione mobile e architettura |
-| [Filosofia (in inglese)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Principio chiave «Indicizza la mappa, non il testo» |
+| [Filosofia (in inglese)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Principio chiave «Un unico indice con cui persone e IA trovano il libro giusto, non un frammento» |
 | [Specifiche CLI e dizionario (in inglese)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Schema JSON completo, regole di convalida e riferimento CLI `tag-ontology` |
 
 ## Supporto e licenza

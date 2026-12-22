@@ -16,7 +16,7 @@
 
 ## Why Tag Ontology?
 
-Instead of chunking or rewriting notes, Tag Ontology indexes only the **map**—concept tags, aliases, descriptions, and their `broader` / `related` hierarchy—in a plain JSON dictionary (`tow/tag-dictionary.json`) while leaving your Markdown files untouched. Like a textbook's index, **you** use this map to organize and visually explore your vault, and **AI agents** can navigate the exact same dictionary deterministically. Read the full [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md).
+**One index for people and AI to find the right book, not a snippet.** Instead of chunking or rewriting notes, Tag Ontology indexes only the **map**—concept tags, aliases, descriptions, and their `broader` / `related` hierarchy—in a plain JSON dictionary (`tow/tag-dictionary.json`) while leaving your Markdown files untouched. Like a textbook's index, **you** use this map to organize and visually explore your vault, and **AI agents** can navigate the exact same dictionary deterministically. Read the full [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md).
 
 ## Role in the Ecosystem
 
@@ -56,7 +56,7 @@ This plugin is the **Obsidian client** for the Tag Ontology ecosystem—giving y
 | [FAQ](docs/faq.md) | Note preservation, mobile support, offline privacy, and ecosystem sharing |
 | [Architecture](docs/architecture.md) | Vault metadata flow, `@tag-ontology/ui` host adapter, and lifecycle guards |
 | [Development Guide](docs/development.md) | Building, testing, local vault deploy, and mobile emulation |
-| [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Core "Index the map, not the text" philosophy |
+| [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | “One index for people and AI to find the right book, not a snippet”: the core philosophy |
 | [CLI & Dictionary Contract](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Complete JSON schema, validation rules, and `tag-ontology` CLI reference |
 
 ## Support & License
