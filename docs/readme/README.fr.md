@@ -52,7 +52,7 @@ Ce module est le **client Obsidian** de l’écosystème Tag Ontology : il vous 
 | [Guide d’utilisation et fonctionnalités (en anglais)](../usage.md) | Édition latérale, les 6 modes graphiques, panneau de réglages partagé, commandes, options et dictionnaire |
 | [Installation et mise à jour (en anglais)](../installation.md) | Modules complémentaires, versions bêta BRAT, installation manuelle et dépannage |
 | [Guide de développement (en anglais)](../development.md) | Compilation, tests, déploiement local, émulation mobile et architecture |
-| [Philosophie (en anglais)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Philosophie fondamentale « Indexer la carte, pas le texte » |
+| [Philosophie (en anglais)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Philosophie fondamentale « Un même index pour que les humains et l’IA trouvent le bon livre, pas un extrait » |
 | [Contrat CLI et dictionnaire (en anglais)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Schéma JSON complet, règles de validation et référence CLI `tag-ontology` |
 
 ## Support et licence

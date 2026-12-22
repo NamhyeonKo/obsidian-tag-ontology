@@ -52,7 +52,7 @@ Tag Ontology はノートをチャンク分割したり書き換えたりせず�
 | [使い方・機能ガイド（英語）](../usage.md) | サイドバー編集、全 6 種類のグラフモード、共有設定パネル、コマンド、プラグイン設定、辞書概要 |
 | [インストールと更新（英語）](../installation.md) | コミュニティプラグイン、BRAT ベータ版、手動インストール、トラブルシューティング |
 | [開発ガイド（英語）](../development.md) | ビルド、テスト、ローカル保管庫へのデプロイ、モバイルエミュレーション、アーキテクチャ |
-| [設計哲学（英語）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | 「本文ではなく地図だけをインデックスする」コア哲学 |
+| [設計哲学（英語）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | コア哲学：「人と AI が同じ索引を使い、答えの断片ではなく読むべき本を見つける」 |
 | [CLI・辞書仕様（英語）](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | 完全な JSON スキーマ、検証ルール、`tag-ontology` CLI リファレンス |
 
 ## サポートとライセンス

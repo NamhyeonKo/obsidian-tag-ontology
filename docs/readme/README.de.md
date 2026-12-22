@@ -52,7 +52,7 @@ Dieses Plugin ist der **Obsidian-Client** im Tag-Ontology-Ökosystem und bietet 
 | [Nutzungs- & Funktionshandbuch (Englisch)](../usage.md) | Seitenleisten-Bearbeitung, alle 6 Graph-Modi, gemeinsames Einstellungs-Panel, Befehle, Plugin-Optionen & Wörterbuch |
 | [Installation & Updates (Englisch)](../installation.md) | Community-Plugins, BRAT-Beta-Versionen, manuelle Installation und Fehlerbehebung |
 | [Entwicklerhandbuch (Englisch)](../development.md) | Build, Tests, lokales Vault-Deployment, Mobile-Emulation und Architektur |
-| [Philosophie (Englisch)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Grundprinzip „Die Karte indexieren, nicht den Text“ |
+| [Philosophie (Englisch)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Grundprinzip „Ein Index, mit dem Menschen und KI das richtige Buch finden, nicht nur einen Textschnipsel“ |
 | [CLI- & Wörterbuch-Spezifikation (Englisch)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Vollständiges JSON-Schema, Validierungsregeln und `tag-ontology`-CLI-Referenz |
 
 ## Support & Lizenz
