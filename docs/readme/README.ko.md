@@ -49,8 +49,9 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 
 | 가이드 | 내용 |
 | --- | --- |
-| [사용법 및 기능 가이드 (영문)](../usage.md) | 사이드바 편집, 6개 그래프 모드, 공용 설정 패널, 명령어, 플러그인 설정 |
 | [설치 및 업데이트 가이드 (영문)](../installation.md) | 커뮤니티 플러그인, BRAT 베타, 수동 설치, 문제 해결 |
+| [사용법 및 기능 가이드 (영문)](../usage.md) | 사이드바 편집, 6개 그래프 모드, 모바일 제스처 및 실전 활용 |
+| [레퍼런스 (영문)](../reference.md) | 명령어, 플러그인 설정, 공용 그래프 설정 패널, 사전 탐색 규칙 |
 | [개발 가이드 (영문)](../development.md) | 로컬 빌드·테스트·볼트 배포, 모바일 에뮬레이션, 프로젝트 구조 |
 | [생태계 철학 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | "본문이 아니라 지도만 색인한다" 핵심 철학 |
 | [CLI 및 사전 규격 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | 전체 JSON 스키마, 검증 규칙, `tag-ontology` CLI 레퍼런스 |
