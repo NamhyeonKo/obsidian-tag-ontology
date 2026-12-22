@@ -1,6 +1,6 @@
 # Architecture
 
-**Tag Ontology for Obsidian** is a thin Obsidian host around the shared [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) core and [`@tag-ontology/ui`](https://github.com/NamhyeonKo/tag-ontology) browser graph engine, keeping plugin code compliant with Obsidian's community review rules (`eslint-plugin-obsidianmd`).
+**Tag Ontology for Obsidian** is a thin Obsidian host around the shared [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) core and [`@tag-ontology/ui`](https://github.com/tag-ontology/tag-ontology) browser graph engine, keeping plugin code compliant with Obsidian's community review rules (`eslint-plugin-obsidianmd`).
 
 ## Component & Data Flow
 

@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
+  <img src="https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
 </p>
 
 # Tag Ontology
 
-[![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
-[![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest)
+[![Build](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **English** | [한국어](docs/readme/README.ko.md) | [简体中文](docs/readme/README.zh-CN.md) | [繁體中文](docs/readme/README.zh-TW.md) | [日本語](docs/readme/README.ja.md) | [Español](docs/readme/README.es.md) | [Français](docs/readme/README.fr.md) | [Deutsch](docs/readme/README.de.md) | [Português (Brasil)](docs/readme/README.pt-BR.md) | [Русский](docs/readme/README.ru.md) | [Italiano](docs/readme/README.it.md)
@@ -16,7 +16,7 @@
 
 ## Why Tag Ontology?
 
-Instead of chunking or rewriting notes, Tag Ontology indexes only the **map**—concept tags, aliases, descriptions, and their `broader` / `related` hierarchy—in a plain JSON dictionary (`tow/tag-dictionary.json`) while leaving your Markdown files untouched. Like a textbook's index, **you** use this map to organize and visually explore your vault, and **AI agents** can navigate the exact same dictionary deterministically. Read the full [Philosophy](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md).
+Instead of chunking or rewriting notes, Tag Ontology indexes only the **map**—concept tags, aliases, descriptions, and their `broader` / `related` hierarchy—in a plain JSON dictionary (`tow/tag-dictionary.json`) while leaving your Markdown files untouched. Like a textbook's index, **you** use this map to organize and visually explore your vault, and **AI agents** can navigate the exact same dictionary deterministically. Read the full [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md).
 
 ## Role in the Ecosystem
 
@@ -24,12 +24,12 @@ This plugin is the **Obsidian client** for the Tag Ontology ecosystem—giving y
 
 | Repository | Role |
 | --- | --- |
-| [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) | Shared core library, CLI, and `@tag-ontology/ui` browser graph engine |
-| **[`obsidian-tag-ontology`](https://github.com/NamhyeonKo/obsidian-tag-ontology)** *(this repo)* | **Obsidian plugin (desktop & mobile) for vault tag management and interactive graphs** |
-| [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX extension for project docs and connected Obsidian vaults |
-| [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | TOW agent skills for Claude Code, Codex, and Google Antigravity |
+| [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) | Shared core library, CLI, and `@tag-ontology/ui` browser graph engine |
+| **[`obsidian-tag-ontology`](https://github.com/tag-ontology/obsidian-tag-ontology)** *(this repo)* | **Obsidian plugin (desktop & mobile) for vault tag management and interactive graphs** |
+| [`vscode-tag-ontology`](https://github.com/tag-ontology/vscode-tag-ontology) | VS Code / Open VSX extension for project docs and connected Obsidian vaults |
+| [`tag-ontology-wiki`](https://github.com/tag-ontology/tag-ontology-wiki) | TOW agent skills for Claude Code, Codex, and Google Antigravity |
 
-![Tag Ontology demo](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
+![Tag Ontology demo](https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## Core Features
 
@@ -56,11 +56,11 @@ This plugin is the **Obsidian client** for the Tag Ontology ecosystem—giving y
 | [FAQ](docs/faq.md) | Note preservation, mobile support, offline privacy, and ecosystem sharing |
 | [Architecture](docs/architecture.md) | Vault metadata flow, `@tag-ontology/ui` host adapter, and lifecycle guards |
 | [Development Guide](docs/development.md) | Building, testing, local vault deploy, and mobile emulation |
-| [Philosophy](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | Core "Index the map, not the text" philosophy |
-| [CLI & Dictionary Contract](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | Complete JSON schema, validation rules, and `tag-ontology` CLI reference |
+| [Philosophy](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | Core "Index the map, not the text" philosophy |
+| [CLI & Dictionary Contract](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | Complete JSON schema, validation rules, and `tag-ontology` CLI reference |
 
 ## Support & License
 
-- **Issues & Ideas:** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [Contributing](CONTRIBUTING.md)
+- **Issues & Ideas:** [GitHub Issues](https://github.com/tag-ontology/obsidian-tag-ontology/issues) · [Contributing](CONTRIBUTING.md)
 - **Support:** Tag Ontology is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/namhyunko).
 - **License:** [Apache License 2.0](LICENSE) — Copyright (c) 2026 NamhyeonKo.

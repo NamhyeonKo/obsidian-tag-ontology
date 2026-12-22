@@ -54,7 +54,7 @@
    ```
 4. GitHub 저장소 경로를 입력합니다:
    ```text
-   NamhyeonKo/obsidian-tag-ontology
+   tag-ontology/obsidian-tag-ontology
    ```
 5. **Add Plugin**을 클릭합니다. BRAT가 파일을 다운로드하고 플러그인을 자동으로 활성화합니다.
 
@@ -73,7 +73,7 @@
 컴퓨터에서 GitHub에 직접 접속할 수 없거나 특정 버전을 고정해 사용하고 싶을 때 이 방법을 사용하세요.
 
 ### 설치
-1. [GitHub Releases](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest) 페이지로 이동합니다.
+1. [GitHub Releases](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest) 페이지로 이동합니다.
 2. 최신 릴리스 에셋에서 다음 세 파일을 다운로드합니다:
    - `main.js`
    - `manifest.json`
@@ -87,7 +87,7 @@
 5. Obsidian에서 **Settings → Community plugins**로 이동해 **Reload plugins** 버튼을 클릭하고 **Tag Ontology**를 켭니다.
 
 ### 업데이트
-1. [Releases](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases)에서 새 릴리스 파일(`main.js`, `manifest.json`, `styles.css`)을 다운로드합니다.
+1. [Releases](https://github.com/tag-ontology/obsidian-tag-ontology/releases)에서 새 릴리스 파일(`main.js`, `manifest.json`, `styles.css`)을 다운로드합니다.
 2. `<Your-Vault-Path>/.obsidian/plugins/tag-ontology/` 안의 기존 파일에 덮어씁니다.
 3. Obsidian에서 명령어 팔레트를 열고 다음 명령어를 실행합니다:
    ```text
@@ -103,7 +103,7 @@
 
 ```sh
 # 1. Clone repository
-git clone https://github.com/NamhyeonKo/obsidian-tag-ontology.git
+git clone https://github.com/tag-ontology/obsidian-tag-ontology.git
 cd obsidian-tag-ontology
 
 # 2. Install dependencies (Node.js 22.18+ required)

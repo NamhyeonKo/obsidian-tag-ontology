@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
+  <img src="https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/icon.png" alt="Tag Ontology" width="128" height="128">
 </p>
 
 # Tag Ontology
 
-[![GitHub stars](https://img.shields.io/github/stars/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/stargazers)
 [![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24%5B%22tag-ontology%22%5D.downloads&label=downloads&logo=obsidian&color=7C3AED)](https://community.obsidian.md/plugins/tag-ontology)
-[![Latest release](https://img.shields.io/github/v/release/NamhyeonKo/obsidian-tag-ontology?logo=github)](https://github.com/NamhyeonKo/obsidian-tag-ontology/releases/latest)
-[![Build](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/NamhyeonKo/obsidian-tag-ontology/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/tag-ontology/obsidian-tag-ontology?logo=github)](https://github.com/tag-ontology/obsidian-tag-ontology/releases/latest)
+[![Build](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml/badge.svg)](https://github.com/tag-ontology/obsidian-tag-ontology/actions/workflows/release.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](../../LICENSE)
 
 [English](../../README.md) | **한국어** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Italiano](README.it.md)
@@ -16,7 +16,7 @@
 
 ## 왜 Tag Ontology인가요?
 
-Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, **지도(개념 태그, 별칭, 설명, 상위·하위·연관 계층)**만 일반 JSON 사전(`tow/tag-dictionary.json`)에 색인합니다. 책 뒤의 찾아보기(색인)처럼 **사람**은 이 지도로 볼트를 시각적으로 정리·탐색하고, **AI 에이전트**는 같은 사전 위에서 결정론적으로 문서를 찾아갑니다. 전체 [철학 문서](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md)도 확인해 보세요.
+Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, **지도(개념 태그, 별칭, 설명, 상위·하위·연관 계층)**만 일반 JSON 사전(`tow/tag-dictionary.json`)에 색인합니다. 책 뒤의 찾아보기(색인)처럼 **사람**은 이 지도로 볼트를 시각적으로 정리·탐색하고, **AI 에이전트**는 같은 사전 위에서 결정론적으로 문서를 찾아갑니다. 전체 [철학 문서](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md)도 확인해 보세요.
 
 ## 생태계에서의 역할
 
@@ -24,12 +24,12 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 
 | 저장소 | 역할 |
 | --- | --- |
-| [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) | 공유 코어 라이브러리, CLI, `@tag-ontology/ui` 브라우저 그래프 엔진 |
-| **[`obsidian-tag-ontology`](https://github.com/NamhyeonKo/obsidian-tag-ontology)** *(이 저장소)* | **Obsidian 플러그인 (데스크톱·모바일) — 볼트 태그 관리 및 인터랙티브 그래프** |
-| [`vscode-tag-ontology`](https://github.com/NamhyeonKo/vscode-tag-ontology) | VS Code / Open VSX 확장 — 프로젝트 문서 및 연결된 Obsidian 볼트 지원 |
-| [`tag-ontology-wiki`](https://github.com/NamhyeonKo/tag-ontology-wiki) | Claude Code · Codex · Google Antigravity용 TOW 에이전트 스킬 |
+| [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) | 공유 코어 라이브러리, CLI, `@tag-ontology/ui` 브라우저 그래프 엔진 |
+| **[`obsidian-tag-ontology`](https://github.com/tag-ontology/obsidian-tag-ontology)** *(이 저장소)* | **Obsidian 플러그인 (데스크톱·모바일) — 볼트 태그 관리 및 인터랙티브 그래프** |
+| [`vscode-tag-ontology`](https://github.com/tag-ontology/vscode-tag-ontology) | VS Code / Open VSX 확장 — 프로젝트 문서 및 연결된 Obsidian 볼트 지원 |
+| [`tag-ontology-wiki`](https://github.com/tag-ontology/tag-ontology-wiki) | Claude Code · Codex · Google Antigravity용 TOW 에이전트 스킬 |
 
-![Tag Ontology 데모](https://raw.githubusercontent.com/NamhyeonKo/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
+![Tag Ontology 데모](https://raw.githubusercontent.com/tag-ontology/obsidian-tag-ontology/main/assets/1.0.0/demo.gif)
 
 ## 핵심 기능
 
@@ -56,11 +56,11 @@ Tag Ontology는 노트를 청크로 자르거나 원문을 수정하지 않고, 
 | [자주 묻는 질문](../ko/faq.md) | 원문 무수정, 모바일 지원, 오프라인 프라이버시, 생태계 연동 |
 | [아키텍처](../ko/architecture.md) | 볼트 메타데이터 흐름, `@tag-ontology/ui` 어댑터, 수명 주기 구조 |
 | [개발 가이드](../ko/development.md) | 로컬 빌드·테스트·볼트 배포, 모바일 에뮬레이션 |
-| [생태계 철학 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/philosophy.md) | "본문이 아니라 지도만 색인한다" 핵심 철학 |
-| [CLI 및 사전 규격 (영문)](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md) | 전체 JSON 스키마, 검증 규칙, `tag-ontology` CLI 레퍼런스 |
+| [생태계 철학 (영문)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/philosophy.md) | "본문이 아니라 지도만 색인한다" 핵심 철학 |
+| [CLI 및 사전 규격 (영문)](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md) | 전체 JSON 스키마, 검증 규칙, `tag-ontology` CLI 레퍼런스 |
 
 ## 지원 및 라이선스
 
-- **이슈 & 제안:** [GitHub Issues](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues) · [기여 안내](../../CONTRIBUTING.md)
+- **이슈 & 제안:** [GitHub Issues](https://github.com/tag-ontology/obsidian-tag-ontology/issues) · [기여 안내](../../CONTRIBUTING.md)
 - **후원:** Tag Ontology는 무료 오픈소스입니다. 도움이 되셨다면 [커피 한 잔](https://buymeacoffee.com/namhyunko)으로 응원해 주세요.
 - **라이선스:** [Apache License 2.0](../../LICENSE) — Copyright (c) 2026 NamhyeonKo.

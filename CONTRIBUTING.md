@@ -8,14 +8,14 @@ Please read through this guide to get started. By participating in this project,
 
 ## Reporting Issues
 
-- **Bug Reports**: If you encounter unexpected behavior or errors, please open an issue using the [Bug Report Template](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues/new?template=bug_report.yml). Be sure to include your Obsidian version, operating system, and steps to reproduce.
-- **Feature Requests**: Have an idea for improving Tag Ontology? Submit a [Feature Request](https://github.com/NamhyeonKo/obsidian-tag-ontology/issues/new?template=feature_request.yml) explaining your use case and desired behavior.
+- **Bug Reports**: If you encounter unexpected behavior or errors, please open an issue using the [Bug Report Template](https://github.com/tag-ontology/obsidian-tag-ontology/issues/new?template=bug_report.yml). Be sure to include your Obsidian version, operating system, and steps to reproduce.
+- **Feature Requests**: Have an idea for improving Tag Ontology? Submit a [Feature Request](https://github.com/tag-ontology/obsidian-tag-ontology/issues/new?template=feature_request.yml) explaining your use case and desired behavior.
 
 ---
 
 ## Development Setup
 
-This repository holds the Obsidian plugin only. The dictionary rules come from the [`tag-ontology`](https://github.com/NamhyeonKo/tag-ontology) npm package and the graph views from `@tag-ontology/ui`, built in the same repository; both are pinned to an exact version in `package.json`. Changes to the rules, the library, the CLI, the shared graph, layout, color, settings and translation code (`tag-ontology/view`) or the graph views belong in that repository.
+This repository holds the Obsidian plugin only. The dictionary rules come from the [`tag-ontology`](https://github.com/tag-ontology/tag-ontology) npm package and the graph views from `@tag-ontology/ui`, built in the same repository; both are pinned to an exact version in `package.json`. Changes to the rules, the library, the CLI, the shared graph, layout, color, settings and translation code (`tag-ontology/view`) or the graph views belong in that repository.
 
 To try an unreleased change in the plugin, build that checkout and link both packages, then run `npm ci` again to return to the pinned versions:
 
@@ -31,7 +31,7 @@ npm link ../tag-ontology/packages/tag-ontology ../tag-ontology/packages/ui
 ### Quick Start
 ```sh
 # 1. Clone repository
-git clone https://github.com/NamhyeonKo/obsidian-tag-ontology.git
+git clone https://github.com/tag-ontology/obsidian-tag-ontology.git
 cd obsidian-tag-ontology
 
 # 2. Install dependencies

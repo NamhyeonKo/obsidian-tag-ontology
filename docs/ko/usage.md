@@ -69,7 +69,7 @@
 
 ## 사전 파일 형식
 
-Tag Ontology는 사전 JSON 파일에만 쓰기 작업을 수행하며 Markdown 노트는 절대 수정하지 않습니다. 전체 JSON 스키마, 검증 규칙, CLI 규격은 단일 기준 문서인 [`tag-ontology/docs/cli.md`](https://github.com/NamhyeonKo/tag-ontology/blob/main/docs/cli.md)를 참고하세요.
+Tag Ontology는 사전 JSON 파일에만 쓰기 작업을 수행하며 Markdown 노트는 절대 수정하지 않습니다. 전체 JSON 스키마, 검증 규칙, CLI 규격은 단일 기준 문서인 [`tag-ontology/docs/cli.md`](https://github.com/tag-ontology/tag-ontology/blob/main/docs/cli.md)를 참고하세요.
 
 > **Obsidian Sync 참고:** Obsidian Sync는 `.obsidian` 이외의 점(.)으로 시작하는 숨김 폴더를 동기화하지 않습니다. Obsidian Sync를 사용한다면 `tow/tag-dictionary.json`처럼 보이는 경로에 사전을 보관하세요.
 
