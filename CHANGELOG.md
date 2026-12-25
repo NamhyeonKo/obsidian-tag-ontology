@@ -4,6 +4,16 @@ All notable changes to **Tag Ontology** for Obsidian are documented in this file
 
 ## Unreleased
 
+## 1.1.1 — 2026-12-24
+
+Built on `tag-ontology` `0.7.1` and `@tag-ontology/ui` `0.1.5`. Requires Obsidian `1.7.2+` (desktop & mobile).
+
+### Fixed
+
+- **Graph center force:** The 2D and 3D sliders use the same nonlinear response and default center force as Obsidian’s built-in Graph view.
+
+[Full changelog](https://github.com/tag-ontology/obsidian-tag-ontology/compare/1.1.0...1.1.1)
+
 ## 1.1.0 — 2026-12-20
 
 Adds opt-in note tag rewriting on rename, polished Dictionary check quick actions, 3D drag focus parity, and switches the license to Apache-2.0. Built on `tag-ontology` `0.7.0` and `@tag-ontology/ui` `0.1.4`. Requires Obsidian `1.7.2+` (desktop & mobile).
